@@ -588,9 +588,13 @@
     var desk=matchMedia('(min-width:900px)');
     if(matchMedia('(prefers-reduced-motion:reduce)').matches){sc.classList.add('flat');return;}
     var ticking=false;
-    var ifr=document.getElementById('appframe');
+    var ifr=document.getElementById('appframe'),nav=document.querySelector('nav');
     function upd(){ticking=false;
-      if(!desk.matches){app.style.transform='';copy.style.opacity='';copy.style.transform='';copy.style.pointerEvents='';hint.style.opacity='';if(ifr)ifr.style.pointerEvents='auto';return;}
+      // the copy is centred in a sticky box one screen high that clips: when it is taller than that box (short
+      // window, longer translation), use the stacked layout instead, which never cuts the title
+      var tall=desk.matches&&copy.offsetHeight>innerHeight-nav.offsetHeight-40;
+      sc.classList.toggle('flat',tall);
+      if(!desk.matches||tall){app.style.transform='';copy.style.opacity='';copy.style.transform='';copy.style.pointerEvents='';hint.style.opacity='';if(ifr)ifr.style.pointerEvents='auto';return;}
       var r=sc.getBoundingClientRect(),vh=innerHeight,total=sc.offsetHeight-vh;
       var p=total>0?(-r.top)/total:0;p=Math.max(0,Math.min(1,p));
       var off=Math.min(innerWidth*0.22,260),pp=Math.min(1,p/0.6),s=0.7+0.3*pp,tx=off*(1-pp);
