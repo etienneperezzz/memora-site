@@ -34,7 +34,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","name":"Memorizzz","alternateName":"memorizzz.com","url":"https://memorizzz.com/"},
-{"@type":"SoftwareApplication","name":"Memorizzz","applicationCategory":"MultimediaApplication","operatingSystem":"macOS, Windows","url":"https://memorizzz.com/","description":"Memorizzz transforme un export Snapchat en une galerie locale triée par jour, avec carte, statistiques et conversations. Les données ne quittent jamais l'ordinateur.","offers":[{"@type":"Offer","name":"Essentiel","price":"4.99","priceCurrency":"EUR","description":"Achat unique, à vie : 1 000 souvenirs, 1 000 Chat Media et 1 000 messages."},{"@type":"Offer","name":"Illimité","price":"19.99","priceCurrency":"EUR","description":"Achat unique, à vie : tout ton export Snapchat."}]},
+{"@type":"SoftwareApplication","name":"Memorizzz","applicationCategory":"MultimediaApplication","operatingSystem":"macOS, Windows, Linux","url":"https://memorizzz.com/","description":"Memorizzz transforme un export Snapchat en une galerie locale triée par jour, avec carte, statistiques et conversations. Les données ne quittent jamais l'ordinateur.","offers":[{"@type":"Offer","name":"Essentiel","price":"4.99","priceCurrency":"EUR","description":"Achat unique, à vie : 1 000 souvenirs, 1 000 Chat Media et 1 000 messages."},{"@type":"Offer","name":"Illimité","price":"19.99","priceCurrency":"EUR","description":"Achat unique, à vie : tout ton export Snapchat."}]},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Comment sauvegarder toutes mes mémories Snapchat d'un coup ?","acceptedAnswer":{"@type":"Answer","text":"Demande ton export « Mes données » à Snapchat au format JSON, puis dépose le ou les fichiers reçus dans Memorizzz. L'app traite tout ton export en une fois et le range en galerie triée par jour, sur ton ordinateur."}},
 {"@type":"Question","name":"Peut-on télécharger ses souvenirs Snapchat gratuitement ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Memorizzz traite ton export complet et te laisse explorer librement tes 100 souvenirs les plus récents. Ensuite, c'est 4,99 € une seule fois pour 1 000 souvenirs, 1 000 Chat Media et 1 000 messages, ou 19,99 € pour tout ton export, sans abonnement. C'est un « Snapchat memories saver » local, sans filigrane ni limite de téléchargement cachée."}},
@@ -42,7 +42,7 @@
 {"@type":"Question","name":"Quelle offre choisir ?","acceptedAnswer":{"@type":"Answer","text":"L'Essentiel à 4,99 € suffit pour garder tes 1 000 souvenirs, Chat Media et messages les plus récents. L'Illimité à 19,99 € débloque tout ton export, même s'il en contient des dizaines de milliers. Les deux sont des achats uniques, à vie, et se choisissent dans l'app."}},
 {"@type":"Question","name":"Mes données sont-elles envoyées quelque part ?","acceptedAnswer":{"@type":"Answer","text":"Non. Tout le traitement se fait sur ton ordinateur. Contrairement aux outils de téléchargement en ligne, ton export Snapchat, tes photos et tes vidéos ne sont envoyés à aucun serveur."}},
 {"@type":"Question","name":"Faut-il garder un abonnement Snapchat+ ?","acceptedAnswer":{"@type":"Answer","text":"Non. Une fois tes souvenirs sauvegardés avec Memorizzz, tu en as une copie complète à vie, sans dépendre de Snapchat ni d'un abonnement mensuel."}},
-{"@type":"Question","name":"Sur quels systèmes Memorizzz fonctionne-t-il ?","acceptedAnswer":{"@type":"Answer","text":"Memorizzz fonctionne sur macOS 11+ (Apple Silicon et Intel) et sur Windows 10 et 11."}},
+{"@type":"Question","name":"Sur quels systèmes Memorizzz fonctionne-t-il ?","acceptedAnswer":{"@type":"Answer","text":"Memorizzz fonctionne sur macOS 11+ (Apple Silicon et Intel), Windows 10 et 11, et Linux (x64 et ARM 64 bits)."}},
 {"@type":"Question","name":"Existe-t-il une application iPhone ou Android ?","acceptedAnswer":{"@type":"Answer","text":"Bientôt. Une application iPhone puis Android est en préparation, avec la même interface et les mêmes fonctionnalités. En attendant, Memorizzz fonctionne sur ordinateur, et tu peux y ranger tes souvenirs sur un disque dur externe."}}
 ]}
 ]}
@@ -130,6 +130,12 @@
   .mac-pick a:hover,.mac-pick a:focus-visible{background:color-mix(in srgb,var(--accent) 12%,transparent)}
   .mac-pick b{display:block;font-family:var(--disp)}.mac-pick span{font-size:13px;color:var(--muted)}
   .mac-pick small{display:block;padding:6px 12px 4px;font-size:12px;color:var(--faint)}
+  /* Linux: an install command to paste in a terminal */
+  .lin-pick{width:min(500px,calc(100vw - 16px));padding:10px}
+  .lin-pick b{display:block;padding:4px 6px 0;font-family:var(--disp)}.lin-pick>span{display:block;padding:2px 6px 8px;font-size:13px;color:var(--muted)}
+  .lin-cmd{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:10px;background:color-mix(in srgb,var(--fg) 7%,transparent);border:1px solid var(--line)}
+  .lin-cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-size:13px;line-height:1.6;user-select:all}
+  .lin-cmd button{flex:none;padding:7px 12px;border-radius:8px;border:0;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
   @media(max-width:699px){.lid{width:100%;padding:6px;border-radius:20px}.lid::before,.base{display:none}.screen{--z:1;aspect-ratio:auto;height:min(600px,calc(100svh - 160px))}}
   /* « Version ordinateur | Version mobile »: the same real app, on a laptop or on a phone */
   .dev-pick{display:flex;gap:4px;width:max-content;margin:0 auto 14px;padding:4px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
@@ -343,9 +349,10 @@
     <div class="cta-row">
       <a href="https://github.com/etienneperezzz/memora-site/releases/latest/download/Memorizzz.dmg" class="btn btn-primary btn-dl" data-os="mac" aria-haspopup="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M16.3 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.1.9-1.2 1.2-2.4 1.2-2.5 0 0-2.3-.9-2.3-3.4zM14 5.9c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.2z"/></svg><span class="big"><span class="sub">Télécharger pour</span>macOS</span></a>
       <a href="https://github.com/etienneperezzz/memora-site/releases/latest/download/Memorizzz-Windows-Setup.exe" class="btn btn-ghost btn-dl" data-os="win" data-umami-event="telechargement" data-umami-event-os="win"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.3 10.4 4.3V11.4H3zM10.4 12.4V19.7L3 18.7V12.4zM11.6 4.1 21 2.8V11.4H11.6zM21 12.4V21.2L11.6 19.9V12.4z"/></svg><span class="big"><span class="sub">Télécharger pour</span>Windows</span></a>
+      <a href="#linux" class="btn btn-ghost btn-dl" data-os="linux" aria-haspopup="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span class="big"><span class="sub">Télécharger pour</span>Linux</span></a>
     </div>
     <div class="cta-row store-row"><span class="btn btn-ghost btn-soon" aria-disabled="true" title="Bientôt disponible"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.3 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.1.9-1.2 1.2-2.4 1.2-2.5 0 0-2.3-.9-2.3-3.4zM14 5.9c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.2z"/></svg><span class="big"><span class="sub">Bientôt disponible</span>App Store</span></span><span class="btn btn-ghost btn-soon" aria-disabled="true" title="Bientôt disponible"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.6 2.4c-.4.2-.6.6-.6 1.1v17c0 .5.2.9.6 1.1L13.8 12zM15.2 13.4l-8.9 8.9 10.6-6.1zM16.9 7.7 6.3 1.7l8.9 8.9zM18.3 8.5l-1.9 3.5 1.9 3.5 2.4-1.4c.9-.5.9-1.7 0-2.2z"/></svg><span class="big"><span class="sub">Bientôt disponible</span>Google Play</span></span></div>
-    <div class="meta"><span>Gratuit jusqu'à 100 souvenirs</span><span>Puis dès 4,99 € une fois</span><span>macOS, Windows</span><span>iPhone et Android : bientôt</span></div>
+    <div class="meta"><span>Gratuit jusqu'à 100 souvenirs</span><span>Puis dès 4,99 € une fois</span><span>macOS, Windows, Linux</span><span>iPhone et Android : bientôt</span></div>
   </div>
   <div class="app-frame" id="app">
     <div class="dev-pick" id="devPick" role="group" aria-label="Choisir la version de l'app"><button type="button" data-dev="desk" class="on" aria-pressed="true">Version ordinateur</button><button type="button" data-dev="phone" aria-pressed="false">Version mobile</button></div>
@@ -466,10 +473,11 @@
     <div class="plan"><div class="pn">Essentiel</div><div class="pp">4,99 €<small> une fois</small></div><ul><li>1 000 souvenirs</li><li>1 000 Chat Media</li><li>1 000 messages</li></ul></div>
     <div class="plan best"><div class="pn">Illimité <span class="tag">Tout ton export</span></div><div class="pp">19,99 €<small> une fois</small></div><ul><li>Tous tes souvenirs</li><li>Tous tes Chat Media</li><li>Toutes tes conversations</li></ul></div>
   </div>
-  <p>macOS 11+ (Apple Silicon et Intel), Windows 10 et 11<br>Bientôt sur iPhone et Android.</p>
+  <p>macOS 11+ (Apple Silicon et Intel), Windows 10 et 11, Linux<br>Bientôt sur iPhone et Android.</p>
   <div class="cta-row">
     <a href="https://github.com/etienneperezzz/memora-site/releases/latest/download/Memorizzz.dmg" class="btn btn-primary btn-dl" data-os="mac" aria-haspopup="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M16.3 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.1.9-1.2 1.2-2.4 1.2-2.5 0 0-2.3-.9-2.3-3.4zM14 5.9c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.2z"/></svg><span class="big"><span class="sub">Télécharger pour</span>macOS (.dmg)</span></a>
     <a href="https://github.com/etienneperezzz/memora-site/releases/latest/download/Memorizzz-Windows-Setup.exe" class="btn btn-ghost btn-dl" data-os="win" data-umami-event="telechargement" data-umami-event-os="win"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.3 10.4 4.3V11.4H3zM10.4 12.4V19.7L3 18.7V12.4zM11.6 4.1 21 2.8V11.4H11.6zM21 12.4V21.2L11.6 19.9V12.4z"/></svg><span class="big"><span class="sub">Télécharger pour</span>Windows (.exe)</span></a>
+    <a href="#linux" class="btn btn-ghost btn-dl" data-os="linux" aria-haspopup="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span class="big"><span class="sub">Télécharger pour</span>Linux</span></a>
   </div>
     <div class="cta-row store-row"><span class="btn btn-ghost btn-soon" aria-disabled="true" title="Bientôt disponible"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.3 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.1.9-1.2 1.2-2.4 1.2-2.5 0 0-2.3-.9-2.3-3.4zM14 5.9c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.2z"/></svg><span class="big"><span class="sub">Bientôt disponible</span>App Store</span></span><span class="btn btn-ghost btn-soon" aria-disabled="true" title="Bientôt disponible"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.6 2.4c-.4.2-.6.6-.6 1.1v17c0 .5.2.9.6 1.1L13.8 12zM15.2 13.4l-8.9 8.9 10.6-6.1zM16.9 7.7 6.3 1.7l8.9 8.9zM18.3 8.5l-1.9 3.5 1.9 3.5 2.4-1.4c.9-.5.9-1.7 0-2.2z"/></svg><span class="big"><span class="sub">Bientôt disponible</span>Google Play</span></span></div>
   <p class="freeline"><b>Gratuit pour commencer.</b> Memorizzz traite tout ton export, et tu choisis ton offre dans l'app, quand tu veux. Paiement unique, à vie.</p>
@@ -493,7 +501,7 @@
     <details><summary>Quelle offre choisir ?</summary><p>L'Essentiel à 4,99 € suffit pour garder tes 1 000 souvenirs, Chat Media et messages les plus récents. L'Illimité à 19,99 € débloque tout ton export, même s'il en contient des dizaines de milliers. Les deux sont des achats uniques, à vie, et se choisissent dans l'app.</p></details>
     <details><summary>Mes données sont-elles envoyées quelque part ?</summary><p>Non. Tout le traitement se fait sur ton ordinateur. Contrairement aux outils de téléchargement en ligne, ton export Snapchat, tes photos et tes vidéos ne sont envoyés à aucun serveur.</p></details>
     <details><summary>Faut-il garder un abonnement Snapchat+ ?</summary><p>Non. Une fois tes souvenirs sauvegardés avec Memorizzz, tu en as une copie complète à vie, sans dépendre de Snapchat ni d'un abonnement mensuel.</p></details>
-    <details><summary>Sur quels systèmes Memorizzz fonctionne-t-il ?</summary><p>Memorizzz fonctionne sur macOS 11+ (Apple Silicon et Intel) et sur Windows 10 et 11.</p></details>
+    <details><summary>Sur quels systèmes Memorizzz fonctionne-t-il ?</summary><p>Memorizzz fonctionne sur macOS 11+ (Apple Silicon et Intel), Windows 10 et 11, et Linux (x64 et ARM 64 bits).</p></details>
     <details><summary>Existe-t-il une application iPhone ou Android ?</summary><p>Bientôt. Une application iPhone puis Android est en préparation, avec la même interface et les mêmes fonctionnalités. En attendant, Memorizzz fonctionne sur ordinateur, et tu peux y ranger tes souvenirs sur un disque dur externe.</p></details>
   </div>
 </div></section>
@@ -510,6 +518,12 @@
   <a href="https://github.com/etienneperezzz/memora-site/releases/latest/download/Memorizzz-AppleSilicon.dmg" data-umami-event="telechargement" data-umami-event-os="mac-arm"><b>Apple Silicon</b><span>Puce Apple M1, M2, M3, M4…</span></a>
   <a href="https://github.com/etienneperezzz/memora-site/releases/latest/download/Memorizzz.dmg" data-umami-event="telechargement" data-umami-event-os="mac-intel"><b>Intel</b><span>Processeur Intel Core</span></a>
   <small>Pour savoir : menu Pomme, À propos de ce Mac</small>
+</div>
+<div class="mac-pick lin-pick" id="linPick" hidden>
+  <b>Installer sur Linux</b>
+  <span>Colle cette commande dans un terminal :</span>
+  <div class="lin-cmd"><code>curl -fsSL https://memorizzz.com/install.sh | sh</code><button type="button" data-ok="Copié" data-umami-event="telechargement" data-umami-event-os="linux">Copier</button></div>
+  <small>x64 et ARM 64 bits. Memorizzz s'ajoute à tes applications.</small>
 </div>
 <script>
   var GR=['135deg,#ff9a6c,#ff5e8a','150deg,#7b6cff,#4dc9ff','135deg,#ffd16c,#ff7a4d','150deg,#6cffb0,#4d9bff',
@@ -577,7 +591,7 @@
     btn.addEventListener('click',function(){var dark=matchMedia('(prefers-color-scheme:dark)').matches;var cur=root.getAttribute('data-theme')||(dark?'dark':'light');var next=cur==='dark'?'light':'dark';root.setAttribute('data-theme',next);try{localStorage.setItem('memora-theme',next);}catch(e){}});
   })();
 
-  (function(){var p=(navigator.userAgent+' '+(navigator.platform||'')).toLowerCase();var os=p.indexOf('win')>-1?'win':(p.indexOf('mac')>-1||p.indexOf('iphone')>-1||p.indexOf('ipad')>-1?'mac':null);if(!os)return;
+  (function(){var p=(navigator.userAgent+' '+(navigator.platform||'')).toLowerCase();var os=p.indexOf('win')>-1?'win':(p.indexOf('mac')>-1||p.indexOf('iphone')>-1||p.indexOf('ipad')>-1?'mac':(p.indexOf('linux')>-1&&p.indexOf('android')<0?'linux':null));if(!os)return;
     document.querySelectorAll('.cta-row').forEach(function(row){var want=row.querySelector('.btn-dl[data-os="'+os+'"]');if(!want)return;
       row.querySelectorAll('.btn-dl').forEach(function(b){b.classList.remove('btn-primary');b.classList.add('btn-ghost');});
       want.classList.remove('btn-ghost');want.classList.add('btn-primary');row.insertBefore(want,row.firstChild);});
@@ -619,19 +633,25 @@
     if(matchMedia('(max-width:699px)').matches)set('phone');   // on a phone, show the phone app first
   })();
 
-  // the Mac buttons: choose Apple Silicon or Intel
+  // the Mac buttons: choose Apple Silicon or Intel; the Linux ones: the install command to copy
   (function(){
-    var menu=document.getElementById('macPick'),at=null;
-    function close(){menu.hidden=true;if(at)at.setAttribute('aria-expanded','false');at=null;}
-    document.querySelectorAll('.btn-dl[data-os="mac"]').forEach(function(b){b.addEventListener('click',function(e){
+    var menus={mac:document.getElementById('macPick'),linux:document.getElementById('linPick')},menu=null,at=null;
+    function close(){if(menu)menu.hidden=true;if(at)at.setAttribute('aria-expanded','false');menu=at=null;}
+    document.querySelectorAll('.btn-dl[data-os="mac"],.btn-dl[data-os="linux"]').forEach(function(b){b.addEventListener('click',function(e){
       e.preventDefault();e.stopPropagation();if(at===b)return close();close();
-      menu.hidden=false;at=b;b.setAttribute('aria-expanded','true');
+      menu=menus[b.dataset.os];menu.hidden=false;at=b;b.setAttribute('aria-expanded','true');
       var r=b.getBoundingClientRect();
       menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+scrollX+'px';menu.style.top=(r.bottom+menu.offsetHeight+16>innerHeight?r.top-menu.offsetHeight-8:r.bottom+8)+scrollY+'px';
-      menu.querySelector('a').focus();});});
-    document.addEventListener('click',function(e){if(at&&!menu.contains(e.target))close();});
+      menu.querySelector('a,button').focus({preventScroll:true});});});
+    document.addEventListener('click',function(e){if(menu&&!menu.contains(e.target))close();});
     addEventListener('keydown',function(e){if(e.key==='Escape')close();});
     addEventListener('scroll',close,{passive:true});addEventListener('resize',close);
+    var copy=menus.linux.querySelector('button'),label=copy.textContent,code=menus.linux.querySelector('code');
+    copy.addEventListener('click',function(){
+      var done=function(){copy.textContent=copy.dataset.ok;setTimeout(function(){copy.textContent=label;},1800);};
+      if(navigator.clipboard)navigator.clipboard.writeText(code.textContent).then(done,select);else select();
+      function select(){var r=document.createRange();r.selectNodeContents(code);var sel=getSelection();sel.removeAllRanges();sel.addRange(r);}
+    });
   })();
 
   // "Sous le capot" carousel: ‹ › step one card at a time, swipe works natively
