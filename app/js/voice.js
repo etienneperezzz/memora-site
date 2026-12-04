@@ -135,6 +135,7 @@ async function voiceVideo(url, lines, onPct) {
     const bg = g.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, '#5b57d6'); bg.addColorStop(1, '#8a56d6');
     const font = '-apple-system, "Segoe UI", Roboto, sans-serif';
+    const logo = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = 'img/logo.png'; });
     const draw = t => {
       const p = Math.min(1, t / dur), lv = levels[Math.min(levels.length - 1, t * fps | 0)] || 0;
       g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -150,7 +151,11 @@ async function voiceVideo(url, lines, onPct) {
       }
       g.fillStyle = 'rgba(255,255,255,.85)'; g.font = `600 30px ${font}`;
       g.fillText(`${_vnFmt(Math.max(t, 0.01)) || '0:00'} / ${_vnFmt(dur)}`, W / 2, 900);
-      g.fillStyle = 'rgba(255,255,255,.55)'; g.font = `600 26px ${font}`; g.fillText('Memorizzz', W / 2, H - 90);
+      // the app's logo beside its name, the pair centered
+      g.font = `600 26px ${font}`; g.fillStyle = 'rgba(255,255,255,.7)';
+      const tw = g.measureText('Memorizzz').width, ls = 40, lx = (W - (logo ? ls + 12 : 0) - tw) / 2;
+      if (logo) { g.save(); g.beginPath(); g.roundRect(lx, H - 120, ls, ls, 10); g.clip(); g.drawImage(logo, lx, H - 120, ls, ls); g.restore(); }
+      g.textAlign = 'left'; g.fillText("Memorizzz", lx + (logo ? ls + 12 : 0), H - 90);
     };
     const dest = ctx.createMediaStreamDestination();
     const src = ctx.createBufferSource();

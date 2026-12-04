@@ -72,7 +72,9 @@ body:has(#lic-bar.on) { --under-dock: calc(var(--dock-h) + var(--dock-gap) + 52p
 /* a slim strip under the media (the media area ends above it, nothing covers a photo or a video):
    the info line on the left, « Envoyer à » (paper plane) on the right */
 #lightbox { --lb-foot: calc(52px + var(--safe-bottom)); }
-#lightbox .lb-media-wrap { margin-bottom: var(--lb-foot); }
+/* the media area starts under the Dynamic Island / notch: a 9:16 video then fills it from there to the strip, with
+   its controls on its bottom edge (no black band under it, nothing under the island) */
+#lightbox .lb-media-wrap { margin-top: var(--safe-top); margin-bottom: var(--lb-foot); }
 #lightbox .lb-foot { display: flex; position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; height: var(--lb-foot);
   padding: 0 12px var(--safe-bottom); align-items: center; justify-content: flex-end; pointer-events: none; transition: opacity 220ms ease; }
 #lightbox .lb-ctrl { padding-bottom: 8px; }   /* in the slide, which already ends above the strip */
@@ -106,6 +108,7 @@ body:has(#lic-bar.on) { --under-dock: calc(var(--dock-h) + var(--dock-gap) + 52p
 #mz-onboard .mz-accent { color: #b388ff; }
 #mz-onboard p { color: #a3a0b2; font-size: 15px; line-height: 1.5; margin: 0 0 22px; }
 #mz-onboard .mz-small { font-size: 13px; margin: 16px 0 0; }
+#mz-onboard .mz-small a { color: #b388ff; text-decoration: none; font-weight: 600; }
 #mz-onboard .mz-err { color: #ffb3b3; }
 #mz-onboard .mz-err:empty { display: none; }
 #mz-onboard .mz-input { display: block; width: 100%; min-height: 48px; margin: 0 0 12px; padding: 0 14px; border-radius: 12px;
@@ -113,6 +116,7 @@ body:has(#lic-bar.on) { --under-dock: calc(var(--dock-h) + var(--dock-gap) + 52p
 #mz-onboard .mz-input:focus { outline: none; border-color: #b388ff; }
 #mz-onboard .mz-btn { display: block; width: 100%; margin: 10px 0; padding: 14px; border-radius: 14px; font-size: 16px; text-decoration: none;
   font-weight: 600; border: 1px solid rgba(255,255,255,.15); background: transparent; color: #fff; }
+#mz-onboard .mz-btn small { display: block; margin-top: 3px; color: #9a9a9a; font-size: 13px; font-weight: 500; }
 #mz-onboard .mz-btn.primary { background: #b388ff; color: #1a0033; border: 0; }
 #mz-onboard .mz-choice { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; margin: 0 0 12px;
   padding: 20px 16px; border-radius: 18px; border: 1.5px solid rgba(255,255,255,.1); background: rgba(255,255,255,.05);
@@ -140,8 +144,8 @@ body:has(#lic-bar.on) { --under-dock: calc(var(--dock-h) + var(--dock-gap) + 52p
 #mz-onboard .mz-get li::marker { content: "✓  "; color: #4ade80; }
 #mz-onboard .mz-get b, #mz-onboard .mz-do b, #mz-onboard p b { color: #fff; }
 #mz-onboard .mz-ok { color: #4ade80; } #mz-onboard .mz-ok:empty { display: none; }
-#mz-onboard .mz-mail { height: min(26vh, 220px); margin: 0 0 16px; }
-#mz-onboard .mz-mail img { object-fit: cover; object-position: top; }
+#mz-onboard .mz-mail { height: auto; margin: 0 0 16px; }   /* step4.png: a strip of the email, the link to touch */
+#mz-onboard .mz-mail img { height: auto; }
 /* the export's zips (importer.ts ZIP_TIPS), in the onboarding and the import panel */
 .mz-zips { text-align: left; margin: 0 0 8px; }
 .mz-zips p { font-size: 14.5px; line-height: 1.5; color: #a3a0b2; margin: 0 0 10px; }

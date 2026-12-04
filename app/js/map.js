@@ -112,7 +112,7 @@ async function loadGeo() {
       '<small>' + t('Les Chat Media n’ont pas de position : ils n’apparaissent pas sur la carte.') + '</small>';
     showMapNotice(spots.length);
   } catch (e) {
-    hud.textContent = 'Erreur carte : ' + e.message;
+    hud.textContent = 'Carte indisponible : ' + errText(e).toLowerCase();
   }
 }
 

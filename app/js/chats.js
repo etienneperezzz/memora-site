@@ -135,7 +135,7 @@ function showChatsView() {
 // Not getJSON(): a failed chats call must not switch the whole app to demo mode.
 async function _chGet(api, demoFile) {
   const r = await fetch(DEMO ? DEMO_BASE + '/' + demoFile : api);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.ok) throw await httpError(r);
   return r.json();
 }
 
@@ -150,7 +150,7 @@ async function _loadChatList() {
   try {
     CH.list = await _chGet('/api/chats', 'chats.json');
   } catch (e) {
-    $chatsView.innerHTML = `<div class="state-view"><span>Erreur : ${esc(e.message)}</span></div>`;
+    showError($chatsView, e, loadChatList, 'Impossible d’afficher tes conversations');
     return;
   }
   renderChatList();
@@ -292,7 +292,7 @@ async function openConversation(id) {
     CH.conv = await _chGet('/api/chats/conversation?id=' + encodeURIComponent(id),
                            'chats/conv_' + encodeURIComponent(id) + '.json');
   } catch (e) {
-    $chatsView.innerHTML = `<div class="state-view"><span>Erreur : ${esc(e.message)}</span></div>`;
+    showError($chatsView, e, () => openConversation(id), 'Impossible d’ouvrir cette conversation');
     return;
   }
   CH.view = 'messages';
@@ -573,7 +573,7 @@ function _chRename(btn) {
     try {
       const r = await fetch('/api/chats/rename', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ u, name }) });
-      if (!r.ok || !(await r.json()).ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok || !(await r.json()).ok) throw await httpError(r);
     } catch (e) { back(); return; }
     back();
     await _chRenamed();
@@ -629,7 +629,7 @@ async function renderConvStats() {
     s = await _chGet('/api/chats/stats?id=' + encodeURIComponent(CH.conv.id),
                      'chats/stats_' + encodeURIComponent(CH.conv.id) + '.json');
   } catch (e) {
-    body.innerHTML = `<div class="state-view"><span>Erreur : ${esc(e.message)}</span></div>`;
+    showError(body, e, renderConvStats, 'Impossible de calculer les statistiques');
     return;
   }
   if (CH.view !== 'stats') return;

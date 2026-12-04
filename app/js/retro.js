@@ -50,7 +50,7 @@ async function loadStats() {
   try {
     renderStats(await getJSON('/api/stats?source=memories', 'stats_memories.json'));
   } catch (e) {
-    $statsView.innerHTML = `<div class="state-view"><span>Erreur : ${esc(e.message)}</span></div>`;
+    showError($statsView, e, loadStats, 'Impossible de calculer tes statistiques');
   }
 }
 

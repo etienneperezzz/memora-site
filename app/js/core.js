@@ -83,11 +83,11 @@ async function getJSON(apiPath, demoName) {
     let r;
     try { r = await fetch(apiPath); } catch (e) { if (inApp) throw e; DEMO = true; }
     if (r && r.ok) return await r.json();
-    if (r && inApp) throw new Error('HTTP ' + r.status);
+    if (r && inApp) throw await httpError(r);
     DEMO = true;
   }
   const r = await fetch(DEMO_BASE + '/' + demoName);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.ok) throw await httpError(r);
   return await r.json();
 }
 const _enc = path => path.split('/').map(encodeURIComponent).join('/');
@@ -125,6 +125,46 @@ const flagEmoji = cc => cc && cc.length === 2
   ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : '🏳️';
 const MONTHS3 = ['J','F','M','A','M','J','J','A','S','O','N','D'];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ── Errors ───────────────────────────────────────────────────────────────────
+// Never a bare "HTTP 503": the knocked-out ghost (img/error.svg), WHAT failed (the caller says it), WHERE it
+// comes from in plain words (from the status and the server's { error }: "no library", "Serveur injoignable",
+// "code", a Node/SQLite code), a retry, and the technical detail behind « Détails » for support.
+async function httpError(r) {
+  let d = null;
+  try { d = await r.json(); } catch { /* no JSON body */ }
+  const why = d && typeof d.error === 'string' ? d.error : '';
+  return Object.assign(new Error('HTTP ' + r.status + (why ? ' · ' + why : '')), { status: r.status, why });
+}
+function errInfo(e) {
+  console.warn('[memorizzz]', e);
+  const s = (e && e.status) || 0, why = (e && (e.why || e.message)) || '';
+  const phone = !!window.MEMORA_NATIVE;
+  if (!s && e instanceof TypeError && /fetch|load failed|network/i.test(why) || /injoignable/i.test(why))
+    return phone
+      ? ['Ordinateur injoignable', 'Ton téléphone n’arrive pas à joindre l’ordinateur qui partage ta bibliothèque. Vérifie qu’il est allumé, que Memorizzz y est ouvert et que vous êtes sur le même Wi-Fi (ou Tailscale).']
+      : ['Memorizzz ne répond plus', 'Le moteur qui lit ta bibliothèque s’est arrêté. Relance l’application.'];
+  if (/no library/i.test(why))
+    return ['Bibliothèque introuvable', 'Le dossier de ta bibliothèque n’est plus là. S’il est sur un disque externe, rebranche-le.'];
+  if (s === 401) return ['Code d’accès changé', 'Le code d’accès de l’ordinateur a changé. Saisis le nouveau dans Réglages › Bibliothèque.'];
+  if (s === 403) return ['Accès refusé', 'L’ordinateur refuse la connexion : l’accès depuis le téléphone y est peut-être désactivé (Réglages › Accès depuis le téléphone).'];
+  if (s === 429) return ['Trop d’essais', 'Trop d’essais avec un mauvais code. Réessaie dans une minute.'];
+  if (s === 404) return ['Fichier introuvable', 'Ce fichier n’est plus dans ta bibliothèque : il a peut-être été déplacé ou supprimé.'];
+  if (/ENOENT/.test(why)) return ['Fichier introuvable', 'Un fichier ou dossier de ta bibliothèque a disparu. Si elle est sur un disque externe, vérifie qu’il est bien branché.'];
+  if (/EACCES|EPERM/.test(why)) return ['Accès au dossier refusé', 'Memorizzz n’a pas le droit de lire le dossier de ta bibliothèque. Vérifie ses autorisations.'];
+  if (/ENOSPC/.test(why)) return ['Disque plein', 'Le disque est plein. Libère de la place puis réessaie.'];
+  if (/EIO|ENXIO|ENODEV|EBUSY|ETIMEDOUT/.test(why)) return ['Disque injoignable', 'Le disque de ta bibliothèque ne répond pas : débranché ou en veille ?'];
+  if (/SQLITE_CORRUPT|SQLITE_NOTADB|malformed/i.test(why)) return ['Base abîmée', 'La base des conversations est abîmée. Réimporte ton export pour la reconstruire.'];
+  return ['Erreur de lecture', 'Memorizzz a rencontré un problème en lisant ta bibliothèque. Réessaie, et si ça recommence, relance l’application.'];
+}
+const errText = e => errInfo(e)[0];
+function showError(el, e, retry, what = 'Le chargement a échoué') {
+  const text = errInfo(e)[1], detail = esc(e && e.message || String(e));
+  el.innerHTML = `<div class="state-view err-view"><div class="err-ghost"></div><b>${what}</b><span>${text}</span>` +
+    (retry ? '<button type="button" class="err-retry">Réessayer</button>' : '') +
+    `<details><summary>Détails</summary><code>${detail}</code></details></div>`;
+  if (retry) el.querySelector('.err-retry').onclick = retry;
+}
 // Media duration: 7 → "0:07", 754 → "12:34", 3725 → "1:02:05" ('' when unknown)
 function fmtDur(s) {
   if (!s || !isFinite(s)) return '';

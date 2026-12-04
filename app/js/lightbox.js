@@ -350,7 +350,7 @@ function lbToast(msg) {
 
 async function _lbBlob(item) {
   const r = await fetch(murl(item.path));
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.ok) throw await httpError(r);
   return r.blob();
 }
 
@@ -405,15 +405,18 @@ function lbActions(item) {
       if (native && window.MEMORA_NATIVE.shareVoiceVideo) {   // the phone: made natively, in a few seconds
         try {
           const o = { ...(await voiceBars(murl(item.path))), lines: lbVoiceLines(item) };
-          if (await window.MEMORA_NATIVE.shareVoiceVideo(currentSource, item.path, o, name.replace(/\.[^.]+$/, '') + '.mp4', lbShareText(item))) lbToast('Partagé');
-          return;
-        } catch (e) { console.warn('[voice video] native', e); }   // an app built before VoiceVideo.swift: the page makes it
+          // its own name: on a server the voice note itself is downloaded next to it as « <name>.mp4 »
+          if (await window.MEMORA_NATIVE.shareVoiceVideo(currentSource, item.path, o, name.replace(/\.[^.]+$/, '') + '-vocal.mp4', lbShareText(item))) lbToast('Partagé');
+        } catch (e) {
+          // not the page-made video: on iOS it has no duration in the file and Snapchat refuses it (« moins de 300 secondes »)
+          console.warn('[voice video] native', e);
+          share.onclick();   // the voice note itself
+        }
+        return;
       }
       const blob = await voiceVideo(murl(item.path), lbVoiceLines(item), null);
       const file = name.replace(/\.[^.]+$/, '') + (blob.type.includes('webm') ? '.webm' : '.mp4');
-      if (native && window.MEMORA_NATIVE.shareFile) {
-        if (await window.MEMORA_NATIVE.shareFile(blob, file, lbShareText(item))) lbToast('Partagé');
-      } else if (navigator.canShare && navigator.canShare({ files: [new File([blob], file, { type: blob.type })] })) {
+      if (navigator.canShare && navigator.canShare({ files: [new File([blob], file, { type: blob.type })] })) {
         await navigator.share({ files: [new File([blob], file, { type: blob.type })] });
       } else {
         const a = document.createElement('a');

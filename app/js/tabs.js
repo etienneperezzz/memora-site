@@ -84,4 +84,72 @@ function initTabs() {
 
   const active = document.querySelector('.tab.active');
   if (active) { requestAnimationFrame(() => move(active, false)); updateTabCaption(active); }
+  initTabLens();
+}
+
+// Liquid-glass style menu on touch: press and hold the bar → a magnifier lens over the item under
+// the finger; sliding switches section live; lifting lands on the item under it. A quick tap is the
+// normal click. Touch pointers only, so mouse use (desktop) is unchanged.
+function initTabLens() {
+  const row = document.getElementById('tabs-row');
+  if (!row) return;
+  const lens = document.createElement('div');
+  lens.className = 'tab-lens';
+  row.appendChild(lens);
+
+  const HOLD_MS = 350, SLOP = 10;
+  let timer = 0, pid = null, sx = 0, sy = 0, lensing = false, swallowUntil = 0;
+
+  const tabAt = x => [...row.querySelectorAll('.tab')]
+    .find(t => { const r = t.getBoundingClientRect(); return x >= r.left && x < r.right; });
+  function showLens(tab) {
+    if (!tab) return;
+    const r = tab.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    lens.textContent = tab.dataset.label || tab.textContent;
+    lens.style.left = (r.left + r.width / 2 - rr.left) + 'px';
+    lens.classList.add('on');
+  }
+  function endLens() {
+    clearTimeout(timer);
+    if (lensing) swallowUntil = performance.now() + 400;   // the click that follows a lens gesture is not a tap
+    lensing = false;
+    lens.classList.remove('on');
+  }
+
+  row.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || e.target.closest('button')) return;
+    pid = e.pointerId; sx = e.clientX; sy = e.clientY;
+    timer = setTimeout(() => {
+      lensing = true;
+      row.setPointerCapture(pid);
+      if (navigator.vibrate) navigator.vibrate(8);
+      showLens(tabAt(sx));
+    }, HOLD_MS);
+  });
+  row.addEventListener('pointermove', e => {
+    if (e.pointerId !== pid) return;
+    if (!lensing) {
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > SLOP) clearTimeout(timer);
+      return;
+    }
+    const t = tabAt(e.clientX);
+    if (!t) return;
+    if (!t.classList.contains('active')) t.click();   // switches the section under the finger
+    showLens(t);
+  });
+  const release = e => {
+    if (e.pointerId !== pid) return;
+    if (lensing) {
+      const t = tabAt(e.clientX);
+      if (t && !t.classList.contains('active')) t.click();
+    }
+    endLens();
+    pid = null;
+  };
+  row.addEventListener('pointerup', release);
+  row.addEventListener('pointercancel', e => { if (e.pointerId === pid) { endLens(); pid = null; } });
+  row.addEventListener('contextmenu', e => { if (lensing || timer) e.preventDefault(); });
+  row.addEventListener('click', e => {
+    if (performance.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
 }

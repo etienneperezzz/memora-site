@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100" role="img" aria-label="Erreur">
+  <!-- Error screens (core.js showError): the logo's ghost, knocked out. Same shapes and shading as loader.svg,
+       eyes crossed out, tongue hanging, tipped over a little. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8d6ef7"/><stop offset="1" stop-color="#5a3dd2"/>
+    </linearGradient>
+    <radialGradient id="gh" cx=".36" cy=".26" r=".9">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1edfc"/><stop offset="1" stop-color="#c9bdef"/>
+    </radialGradient>
+    <linearGradient id="hem" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b3a4e8" stop-opacity="0"/><stop offset="1" stop-color="#b3a4e8" stop-opacity=".75"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <filter id="soft1" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1"/></filter>
+    <path id="body" d="M31 75V44a19 19 0 0 1 38 0v31q-3.17 4.2-6.33 0t-6.33 0-6.34 0-6.33 0-6.33 0-6.34 0z"/>
+    <clipPath id="bodyclip"><use xlink:href="#body"/></clipPath>
+  </defs>
+  <rect width="100" height="100" rx="23" fill="url(#bg)"/>
+  <ellipse cx="50" cy="83" rx="17" ry="2.6" fill="#24105e" opacity=".35" filter="url(#soft1)"/>
+  <g transform="rotate(-9 50 75)">
+    <use xlink:href="#body" fill="url(#gh)"/>
+    <g clip-path="url(#bodyclip)">
+      <ellipse cx="70" cy="58" rx="11" ry="30" fill="#a998e6" opacity=".5" filter="url(#soft)"/>
+      <rect x="28" y="64" width="44" height="16" fill="url(#hem)"/>
+      <ellipse cx="41" cy="33" rx="7" ry="5" fill="#fff" opacity=".9" filter="url(#soft1)"/>
+    </g>
+    <ellipse cx="37.5" cy="54" rx="3.6" ry="2.2" fill="#f5a2c2" opacity=".55"/>
+    <ellipse cx="62.5" cy="54" rx="3.6" ry="2.2" fill="#f5a2c2" opacity=".55"/>
+    <path d="M40 44l6 6m0-6l-6 6M54 44l6 6m0-6l-6 6" stroke="#1c1430" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M50.6 55.3h6.2v5.4a3.1 3.1 0 0 1-6.2 0z" fill="#ff7fab"/>
+    <path d="M53.7 56.4v3.6" stroke="#d9507f" stroke-width="1" stroke-linecap="round"/>
+    <path d="M43.5 55.6q7 1.2 14-.6" fill="none" stroke="#3a2240" stroke-width="1.9" stroke-linecap="round"/>
+  </g>
+</svg>

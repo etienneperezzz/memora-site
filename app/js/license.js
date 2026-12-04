@@ -1,4 +1,4 @@
-// Plan bar + unlock modal (server mode only): Gratuit 100 → Essentiel 4,99 € (1000) → Illimité 19,99 €.
+// Plan bar + unlock modal (server mode only): Gratuit 1000 → Essentiel 2,99 € (3000) → Illimité 8,99 €.
 // Classic script sharing the page's global scope (see index.html for the load order).
 'use strict';
 
@@ -29,13 +29,13 @@
     <div class="lic-plans">
       <div class="lic-plan" id="lic-starter">
         <div class="nm">Essentiel</div>
-        <div class="pr">4,99&nbsp;€<small> une fois</small></div>
-        <ul><li><b>1 000</b> souvenirs</li><li><b>1 000</b> Chat Media</li><li><b>1 000</b> messages</li></ul>
+        <div class="pr">2,99&nbsp;€<small> une fois</small></div>
+        <ul><li><b>3 000</b> souvenirs</li><li><b>3 000</b> Chat Media</li><li><b>3 000</b> messages</li></ul>
         <a class="lic-btn sec" id="lic-buy-starter" target="_blank" rel="noopener"></a>
       </div>
       <div class="lic-plan best">
         <div class="nm">Illimité <span class="tag">Tout ton export</span></div>
-        <div class="pr">19,99&nbsp;€<small> une fois</small></div>
+        <div class="pr">8,99&nbsp;€<small> une fois</small></div>
         <ul><li>Tous tes souvenirs</li><li>Tous tes Chat Media</li><li>Toutes tes conversations</li></ul>
         <a class="lic-btn primary" id="lic-buy-pro" target="_blank" rel="noopener">Choisir Illimité</a>
       </div>
@@ -106,7 +106,7 @@
         // the previous plan only processed part of the export: do the rest now
         if (window.memoraImportRemaining) window.memoraImportRemaining();
       } else { err.textContent = 'Clé invalide.'; }
-    } catch(e) { err.textContent = 'Erreur : ' + e.message; }
+    } catch(e) { err.textContent = errText(e); }
   };
   window.memoraLicenseRefresh = refresh;   // used by the Réglages panel
   refresh();

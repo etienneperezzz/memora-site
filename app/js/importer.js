@@ -234,7 +234,12 @@
     repairChecked = true;
     try {
       const n = (await (await fetch('/api/notices')).json()).emptyVideos || 0;
-      if (n) window.memoraImportRemaining(`Réparation de ${n} vidéo${n > 1 ? 's' : ''}`);
+      if (n) return window.memoraImportRemaining(`Réparation de ${n} vidéo${n > 1 ? 's' : ''}`);
+      // an update raised the plan's limit (100 → 1000): process what the old one left aside.
+      // ponytail: "far below the limit" rather than a stored previous limit
+      const L = await (await fetch('/api/license')).json();
+      if (Object.keys(L.waiting || {}).some(k => L.waiting[k] && ((L.counts || {})[k] || 0) < (L.limit || Infinity) / 2))
+        window.memoraImportRemaining();
     } catch (e) {}
   }
   window.addEventListener('pywebviewready', () => setTimeout(repair, 2000));

@@ -32,15 +32,17 @@
   const row = (k, v, action = '') => `<div class="row"><div class="k">${k}</div><div class="v">${v}</div>${action}</div>`;
 
   function render(d){
-    const canMove = !!(appApi() && appApi().pick_existing_library);
+    // the phone (bridge.ts): reopens « Où ranger tes souvenirs ? »; on a server, « Sur ce téléphone » does it
+    const phoneMove = !!(phone() && phone().pickLibrary && !phone().server());
+    const canMove = !!(appApi() && appApi().pick_existing_library) || phoneMove;
     const L = d.license, c = L.counts || {}, w = L.waiting || {}, ch = L.chats || {};
     const tot = (c.memories || 0) + (c.chat || 0) + (w.memories || 0) + (w.chat || 0) + (ch.all || 0);
     const keyRows = () => row('Email', esc(L.email || ''))
           + (L.order ? row('Commande', esc(String(L.order))) : '')
           + (since ? row('Activée le', esc(since)) : '')
           + row('Clé', '', '<button class="s danger" id="set-deact">Désactiver</button>');
-    // the phone (store.ts): a purchase in the App Store, with its key for the computer
-    const storeRows = () => row('Achat', 'App Store',
+    // the phone (store.ts): a purchase in the App Store / Google Play, with its key for the computer
+    const storeRows = () => row('Achat', esc(window.MEMORA_STORE_NAME || 'App Store'),
                 '<button class="s" id="set-deskkey">Clé pour l’ordinateur</button>');
     const licRows = () => (L.store && L.store !== 'free' ? storeRows() : '')
           + (L.keyPlan === undefined || L.keyPlan !== 'free' ? keyRows() : '');
@@ -68,6 +70,7 @@
       + row('Contenu', `${(c.memories || 0).toLocaleString(LOCALE)} souvenirs, ${(c.chat || 0).toLocaleString(LOCALE)} Chat Media`)
       + serverRow()
       + '<div id="set-phone"></div>'
+      + notifRows()
       + '<h3>Licence</h3>' + lic
       + (d.configDir && !(phone() && phone().server()) ? '<h3>Fichiers de l’app</h3>'
       + row('Réglages', `<span class="path">${esc(d.configDir)}</span>`, openBtn(d.configDir))
@@ -82,11 +85,13 @@
     body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => appApi().open_path(b.dataset.open));
     if (appApi() && appApi().phone_access) phoneAccess(body.querySelector('#set-phone'));
     wireServer();
+    wireNotif();
     // the library was moved (other disk, other folder): point the app to it; the page reloads on it
     const move = body.querySelector('#set-move');
     if (move) move.onclick = async () => {
       const err = body.querySelector('#set-moveerr');
       if (appImporting) { err.hidden = false; err.textContent = 'Attends la fin de l’import en cours.'; return; }
+      if (phoneMove) return phone().pickLibrary();
       const r = await appApi().pick_existing_library();
       if (!r) return;
       if (!r.ok) { err.hidden = false; err.textContent = 'Ce dossier ne contient pas de bibliothèque Memorizzz.'; return; }
@@ -104,6 +109,38 @@
       _geoLoaded = false; _statsLoaded = false; _tripsData = null;
       if (currentView === 'list') load();
       if (window.memoraLicenseRefresh) window.memoraLicenseRefresh();
+      show();
+    };
+  }
+
+  // The phone (mobile/app/src/notify.ts): one souvenir notification a week, each kind can be turned off
+  const NOTIF_KINDS = [['day', 'Jour pour jour'], ['trip', 'Voyages'], ['friend', 'Amis encore actifs'], ['surprise', 'Souvenir surprise']];
+  const notifApi = () => window.MEMORA_NATIVE && window.MEMORA_NATIVE.notifications;
+  let notifMsg = '', notifOk = false;   // notifOk: the message is a confirmation, not an error
+  function notifRows(){
+    const N = notifApi();
+    if (!N) return '';
+    const p = N.get(), msg = notifMsg, ok = notifOk;
+    notifMsg = ''; notifOk = false;   // shown once
+    const box = (k, on) => `<input type="checkbox" data-notif="${k}"${on ? ' checked' : ''} style="accent-color:#FFFC00;width:20px;height:20px">`;
+    return '<h3>Notifications</h3>'
+      + row('Souvenirs de la semaine', 'Une fois par semaine, à 10 h.'
+            + (msg ? `<small${ok ? '' : ' class="err"'}>${esc(msg)}</small>` : ''), box('on', p.on))
+      + (p.on ? NOTIF_KINDS.map(([k, label]) => row(label, '', box(k, p[k]))).join('')
+          + row('Aperçu', 'La prochaine notification, dans 5 secondes.', '<button class="s" id="set-notif-test">Essayer</button>') : '');
+  }
+  function wireNotif(){
+    const N = notifApi();
+    if (!N) return;
+    body.querySelectorAll('[data-notif]').forEach(b => b.onchange = async () => {
+      notifMsg = await N.set({ ...N.get(), [b.dataset.notif]: b.checked });
+      show();
+    });
+    const test = body.querySelector('#set-notif-test');
+    if (test) test.onclick = async () => {
+      const err = await N.preview();
+      notifMsg = err || 'Envoyée : verrouille le téléphone pour la voir.';
+      notifOk = !err;
       show();
     };
   }
@@ -135,6 +172,10 @@
 
   // « Accès depuis le téléphone » (desktop): the app serves this library to the phone over the home
   // network or a VPN, with a pairing code (desktop/src/network.ts). Off by default.
+  const devicesHtml = list => !list || !list.length
+    ? 'Aucun pour l’instant<small>Apparaît quand ton téléphone se connecte.</small>'
+    : list.length + (list.length > 1 ? ' connectés' : ' connecté')
+      + list.map(d => `<span class="path">${esc(d.name)}</span><small>${esc(d.ip)}</small>`).join('');
   async function phoneAccess(box, p){
     try { p = p || await appApi().phone_access(); } catch(e) { return; }
     box.innerHTML = '<h3>Accès depuis le téléphone</h3>'
@@ -146,6 +187,7 @@
         ? row('Adresse', p.addresses.length
             ? p.addresses.map(a => `<span class="path">${esc(a.url)}</span><small>${esc(a.label)}</small>`).join('')
             : 'Aucun réseau pour l’instant')
+          + '<div class="row"><div class="k">Connectés</div><div class="v" id="set-devices">' + devicesHtml(p.devices) + '</div></div>'
           + row('Mot de passe', `<span class="path">${esc(p.code)}</span><small>À saisir une fois dans l’app, sur le téléphone.</small>`,
                 '<button class="s" id="set-phone-pw">Choisir</button><button class="s" id="set-phone-code">Nouveau code</button>')
           + '<div class="row" id="set-pw-row" hidden><div class="k"></div><div class="v">'
@@ -155,6 +197,13 @@
           + '<button class="s y" id="set-pw-ok">Valider</button></div>'
         : '');
     box.querySelector('#set-phone-on').onclick = async () => phoneAccess(box, await appApi().set_phone_access(!p.on));
+    // the connected devices, refreshed while Réglages stays open (the rest of the box is left alone: the password field)
+    clearInterval(box._tick);
+    if (p.on) box._tick = setInterval(async () => {
+      const el = box.querySelector('#set-devices');
+      if (!el) return clearInterval(box._tick);
+      try { el.innerHTML = devicesHtml((await appApi().phone_access()).devices); } catch(e) { /* next tick */ }
+    }, 3000);
     const code = box.querySelector('#set-phone-code');
     if (code) code.onclick = async () => {   // the phones already paired will have to enter the new one
       if (!code.dataset.armed) { code.dataset.armed = '1'; code.textContent = 'Confirmer'; return; }
@@ -175,7 +224,7 @@
     modal.classList.add('on');
     try {
       const r = await fetch('/api/settings');   // not getJSON: a failure must not flip the app to demo mode
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) throw await httpError(r);
       render(await r.json());
     }
     catch(e) {
@@ -183,7 +232,7 @@
       body.innerHTML = phone() && phone().server()
         ? '<h3>Bibliothèque</h3>' + serverRow() + '<p class="foot">Serveur injoignable ou code changé.</p>'
         : '';
-      if (!body.innerHTML) body.textContent = 'Impossible de charger les réglages : ' + e.message;
+      if (!body.innerHTML) showError(body, e, show, 'Impossible d’afficher les réglages');
       wireServer();
     }
   }

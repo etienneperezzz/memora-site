@@ -25,7 +25,7 @@ async function load() {
     _mediaCache[src] = groups;
     if (src === currentSource && currentView === 'list') show(groups);   // else drawn when the tab comes back
   } catch (e) {
-    if (src === currentSource) $main.innerHTML = `<div class="state-view"><span>Erreur : ${e.message}</span></div>`;
+    if (src === currentSource) showError($main, e, load, src === 'memories' ? 'Impossible d’afficher tes souvenirs' : 'Impossible d’afficher tes médias');
   }
 }
 
@@ -245,9 +245,11 @@ document.addEventListener('click', e => {
 let _groupCells = [];
 let _vobs = null;
 
+// Must equal the filled grid's height exactly: WebKit has no scroll anchoring, so any difference shifts the
+// screen each time a day above the viewport is filled or emptied (the grid shook when a scroll came to rest).
 function _gridHeight(n, cols, cellW, gap) {
   const rows = Math.ceil(n / cols) || 1;
-  return Math.round(rows * cellW + (rows + 1) * gap);  // +1 gap ≈ bottom padding
+  return rows * (cellW + gap);   // rows-1 gaps between rows + the bottom padding
 }
 
 function _fillGrid(grid, cols, cellW, gap) {
@@ -264,7 +266,7 @@ function _fillGrid(grid, cols, cellW, gap) {
 
 function _emptyGrid(grid, cols, cellW, gap) {
   if (!grid.dataset.filled) return;
-  grid.style.minHeight = _gridHeight(+grid.dataset.n, cols, cellW, gap) + 'px';
+  grid.style.minHeight = grid.getBoundingClientRect().height + 'px';   // measured: exact
   grid.innerHTML = '';
   delete grid.dataset.filled;
 }
@@ -280,7 +282,7 @@ function virtualize() {
   const cs = getComputedStyle(g0);
   const cols = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 2;
   const gap = parseFloat(cs.gap) || 2;
-  const cellW = (g0.clientWidth - (cols - 1) * gap) / cols;
+  const cellW = (g0.clientWidth - 2 * gap - (cols - 1) * gap) / cols;   // clientWidth includes the side padding
 
   // Reserve height up front so the full scroll length exists immediately
   // (filled grids already have real, content-driven height).
@@ -344,11 +346,17 @@ function setupDelegation() {
   ['pointercancel', 'pointerleave'].forEach(ev => $main.addEventListener(ev, endPress));
 }
 
+const _onPlay = (cell, e) => {   // on the cell's play button, with 8 px to spare for a finger
+  const r = cell.querySelector('.vn-play')?.getBoundingClientRect();
+  return !!r && e.clientX > r.left - 8 && e.clientX < r.right + 8 && e.clientY > r.top - 8 && e.clientY < r.bottom + 8;
+};
 function tap(cell, e) {
   e.preventDefault();
   const idx = +cell.dataset.idx;
   if (selecting) toggleSel(cell);
-  else if (cell.classList.contains('audio-cell')) voiceToggle(cell.querySelector('.vn').dataset.vn);   // play in place
+  // a voice note: its play button plays it in place; anywhere else on the cell opens it in the viewer (to send it).
+  // The player ignores the pointer (the cell gets every tap), so the tap is placed against the button itself.
+  else if (cell.classList.contains('audio-cell') && _onPlay(cell, e)) voiceToggle(cell.querySelector('.vn').dataset.vn);
   else { buildFlat(); openLb(idx, true); }   // restore flatItems to the grid (souvenirs/map/random may have replaced it) + sync the grid on close
 }
 
@@ -403,11 +411,16 @@ async function selAction(btn, run) {
     const msg = await run(currentSource, rels);
     $selCnt.textContent = msg || label;
     if (msg) setTimeout(exitSelect, 1600);
-  } catch (e) { $selCnt.textContent = 'Erreur : ' + e.message; }
+  } catch (e) { $selCnt.textContent = errText(e); }
   btn.classList.remove('busy');
 }
 $selDl.addEventListener('click', () => { const run = _selExport(); if (run) selAction($selDl, run); });
-$selShare.addEventListener('click', () => selAction($selShare, (s, rels) => window.MEMORA_NATIVE.shareItems(s, rels)));
+// one media: its date goes with it as the message to edit (the share sheet; Snapchat takes no text)
+$selShare.addEventListener('click', () => {
+  const one = chosen.size === 1 ? flatItems[[...chosen][0]] : null;
+  const text = one ? lbShareText(one) : undefined;
+  selAction($selShare, (s, rels) => window.MEMORA_NATIVE.shareItems(s, rels, text));
+});
 
 // Demo picker: push the current selection to the server (build_demo.py --selection).
 // Developer tool: shown only when the app runs from source (/api/license → dev).
@@ -428,7 +441,7 @@ if (!DEMO && $selDemo) fetch('/api/license').then(r => r.json()).then(d => {
       $selCnt.textContent = `${items.length} ajouté(s) · ${d.total} dans la démo`;
       setTimeout(exitSelect, 1200);
     } catch (e) {
-      $selCnt.textContent = 'Erreur : ' + e.message;
+      $selCnt.textContent = errText(e);
     }
   });
 }).catch(() => {});
