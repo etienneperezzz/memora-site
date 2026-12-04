@@ -100,7 +100,8 @@ chmod 755 "$DEST/memorizzz"
 
 mkdir -p "$BIN" "$(dirname "$DESKTOP")" "$(dirname "$ICON")"
 ln -sf "$DEST/memorizzz" "$BIN/memorizzz"
-cp "$DEST/app/resources/web/img/logo.png" "$ICON"
+# the 1024 px app icon (since 0.5.0; web/img/logo.png is only 256 px: blurry in menus and docks)
+cp "$DEST/app/resources/icon.png" "$ICON" 2>/dev/null || cp "$DEST/app/resources/web/img/logo.png" "$ICON"
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application

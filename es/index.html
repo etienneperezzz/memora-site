@@ -147,6 +147,9 @@
   .lin-cmd button{flex:none;padding:7px 12px;border-radius:8px;border:0;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
   @media(max-width:699px){.lid{width:100%;padding:6px;border-radius:20px}.lid::before,.base{display:none}.screen{--z:1;aspect-ratio:auto;height:min(600px,calc(100svh - 160px))}}
   /* « Versión de escritorio | Versión móvil »: the same real app, on a laptop or on a phone */
+  .try-it{display:flex;align-items:center;gap:8px;width:max-content;margin:0 auto 12px;padding:8px 16px;border-radius:999px;font-size:16px;font-weight:700;color:var(--fg);background:color-mix(in srgb,var(--accent) 16%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+  .try-it svg{color:var(--accent-2);flex:none}
+  .try-it span{font-weight:500;color:var(--muted)}
   .dev-pick{display:flex;gap:4px;width:max-content;margin:0 auto 14px;padding:4px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
   .dev-pick button{font:inherit;font-size:13.5px;font-weight:600;border:0;border-radius:999px;padding:7px 15px;background:none;color:var(--muted);cursor:pointer}
   .dev-pick button.on{background:var(--accent);color:var(--accent-ink)}
@@ -363,6 +366,7 @@
     <div class="meta"><span>Gratis hasta 1000 recuerdos</span><span>Luego desde 2,99 € una vez</span><span>macOS, Windows, Linux</span><span>iPhone y Android: muy pronto</span></div>
   </div>
   <div class="app-frame" id="app">
+    <p class="try-it"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-.5a1.5 1.5 0 0 1 3 0v1m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7l-2.6-4a1.5 1.5 0 0 1 2.5-1.7L9 15"/></svg>Pruébalo tú mismo <span>es la app de verdad</span></p>
     <div class="dev-pick" id="devPick" role="group" aria-label="Elegir la versión de la app"><button type="button" data-dev="desk" class="on" aria-pressed="true">Versión de escritorio</button><button type="button" data-dev="phone" aria-pressed="false">Versión móvil</button></div>
     <div class="lid"><div class="screen"><iframe id="appframe" class="app-embed" src="/app/index.html?lang=es" title="Vista previa de Memorizzz" loading="lazy"></iframe></div></div>
     <div class="base" aria-hidden="true"></div>

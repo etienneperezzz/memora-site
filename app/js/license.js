@@ -37,7 +37,8 @@
         <div class="nm">Illimité <span class="tag">Tout ton export</span></div>
         <div class="pr">8,99&nbsp;€<small> une fois</small></div>
         <ul><li>Tous tes souvenirs</li><li>Tous tes Chat Media</li><li>Toutes tes conversations</li></ul>
-        <a class="lic-btn primary" id="lic-buy-pro" target="_blank" rel="noopener">Choisir Illimité</a>
+        <a class="lic-btn primary" id="lic-buy-pro" target="_blank" rel="noopener">Illimité</a>
+        <div class="lic-rec">Recommandé</div>
       </div>
     </div>
     <div class="lic-key"><input id="lic-input" placeholder="Colle ta clé de licence" autocomplete="off"><button class="lic-btn sec" id="lic-activate">Activer</button></div>
@@ -46,7 +47,7 @@
   document.body.appendChild(modal);
 
   const buyStarter = document.getElementById('lic-buy-starter');
-  if (STARTER_READY) { buyStarter.href = POLAR_CHECKOUT_STARTER; buyStarter.textContent = 'Choisir Essentiel'; }
+  if (STARTER_READY) { buyStarter.href = POLAR_CHECKOUT_STARTER; buyStarter.textContent = 'Essentiel'; }
   else { buyStarter.removeAttribute('href'); buyStarter.textContent = 'Bientôt disponible'; buyStarter.classList.add('off'); }
 
   const buyPro = document.getElementById('lic-buy-pro');

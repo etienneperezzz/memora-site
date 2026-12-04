@@ -31,6 +31,8 @@
 .lic-plan ul{list-style:none;margin:4px 0 6px;padding:0;font-size:13px;color:rgba(255,255,255,.75);line-height:1.8;flex:1}
 .lic-plan ul li::before{content:"✓ ";color:#FFFC00;font-weight:800}
 .lic-plan .lic-btn{text-align:center}
+.lic-rec{font-size:11.5px;line-height:14px;color:rgba(255,255,255,.55);text-align:center;margin-top:6px}
+#lic-starter .lic-btn{margin-bottom:20px}   /* same room as "Recommandé" under Illimité: buttons stay aligned */
 #lic-modal .lic-btn.off{opacity:.45;cursor:default}
 @media (max-width:520px){   /* phone: the two plans side by side, compact, so the window fits the screen */
   #lic-modal{padding:12px}
