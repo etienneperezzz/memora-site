@@ -22,7 +22,7 @@
 #lic-modal .lic-note{font-size:13px;color:rgba(255,255,255,.55);margin:0 0 16px}
 .lic-plans{display:flex;gap:12px;text-align:left}
 .lic-plan{flex:1;display:flex;flex-direction:column;background:#ffffff0a;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px}
-.lic-plan[hidden]{display:none}
+.lic-plan[hidden],.lic-plans[hidden]{display:none}
 .lic-plan.best{border-color:#FFFC00aa;background:#fffc000d}
 .lic-plan .nm{font-weight:800;font-size:15px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .lic-plan .tag{font-size:10.5px;font-weight:700;background:#FFFC00;color:#1a1a00;border-radius:999px;padding:2px 7px}
