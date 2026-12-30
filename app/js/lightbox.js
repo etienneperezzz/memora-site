@@ -40,23 +40,23 @@ async function loadLbMeta(item) {
     if (meta.datetime) seg.push(dt.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }));
   }
   if (meta.lat != null && meta.lon != null)   // place name from the local server (offline), never online
-    seg.push(`<a href="https://maps.apple.com/?ll=${meta.lat},${meta.lon}&z=15" target="_blank" rel="noopener">${esc(meta.place || 'Voir le lieu')}</a>`);
+    seg.push(`<a href="https://maps.apple.com/?ll=${meta.lat},${meta.lon}&z=15" target="_blank" rel="noopener">${esc(meta.place || tr('Voir le lieu'))}</a>`);
   let who = null;
   if (meta.chat) {   // chat media: who sent it (pseudo only), in which conversation
     const c = meta.chat;
-    seg.push(esc(c.from));
+    seg.push(esc(nameOf(c.from)));
     if (c.group || c.from === 'Moi') seg.push(esc(c.conv));
     if (currentView !== 'chats') who = c;   // not already in that conversation
   }
   lbCurMeta = { path: item.path, datetime: meta.datetime || null };   // for the share text
   $meta.innerHTML = seg.join(' <span class="lb-sep">·</span> ')
-    + (who ? ` <button class="lb-who-btn" id="lb-who-btn" aria-label="Voir dans la conversation">${CONV_ICON}</button>` : '');
+    + (who ? tr` <button class="lb-who-btn" id="lb-who-btn" aria-label="Voir dans la conversation">${CONV_ICON}</button>` : '');
   $meta.classList.toggle('empty', !seg.length);
 
   $goconv.hidden = !who;
   if (who) {
-    document.getElementById('lb-who-btn').onclick = () => openInConversation(who.convId, who.ts);
-    $goconv.onclick = () => { lbMenu(false); openInConversation(who.convId, who.ts); };
+    document.getElementById('lb-who-btn').onclick = () => openInConversation(who.convId, who.ts, item.path);
+    $goconv.onclick = () => { lbMenu(false); openInConversation(who.convId, who.ts, item.path); };
   }
 }
 
@@ -65,6 +65,7 @@ async function loadLbMeta(item) {
 // the track under the finger so the next media shows while the current one is still there, and every
 // navigation (tap on a side, arrow, key, slideshow) is the same slide animation. Only the current slide
 // carries sound, controls, zoom and the H.264 fallback; its neighbours are preloaded previews.
+const $lbDice = document.getElementById('lb-dice');
 const $lbTrack = document.getElementById('lb-track');
 const $lbBg = $lb.querySelector('.lb-bg');
 let lbSlides = [...$lbTrack.children];         // [previous, current, next]
@@ -87,19 +88,90 @@ function lbTrackTo(x, ms) {
 // fromList = opened by browsing the grid normally; only then do we move the grid to the last item on
 // close. A pinned souvenir, the random "dé" or the map open with their own list → leave the grid alone.
 let lbSyncOnClose = false;
-function openLb(idx, fromList = false) {
+// from = the element holding the thumbnail of the item shown now, when not opened from the grid.
+let lbFrom = null;
+function openLb(idx, fromList = false, stories = null, from = null) {
   // reopened during the close animation: its delayed clean-up would empty the slides just filled
   if (lbCloseT) { clearTimeout(lbCloseT); lbCleanup(); }
   lbSyncOnClose = fromList;
+  lbFrom = from;
+  $lbDice.hidden = true;   // only on a random pick (below)
+  lbStories = stories;
   voiceStop();   // an inline voice note would play over the viewer
   lbIdx = idx;
   if ($scrub) $scrub.hidden = true;   // the scrubber must never show through the viewer
   $lb.classList.add('opening');
   requestAnimationFrame(() => {
-    lbShow();
+    lbPlace();
     $lb.classList.add('open');
     document.body.style.overflow = 'hidden';
+    // the thumbnail flies alone: a video loading meanwhile swallowed the whole movement (a photo may load, it is light)
+    if (!lbFlyIn()) { lbShow(); return; }
+    if (flatItems[lbIdx].type === 'image') new Image().src = murl(flatItems[lbIdx].path);
+    lbShowT = setTimeout(lbShowNow, 400);
   });
+}
+// The thumbnail of the item shown: the media grows out of it and shrinks back onto it. Null when it isn't on screen.
+function lbThumb() {
+  const el = lbSyncOnClose ? lbGridCell() : lbFrom && lbFrom();
+  const th = el && (el.querySelector('img') || el);
+  if (!th) return null;
+  const r = th.getBoundingClientRect();
+  return r.width && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight ? th : null;
+}
+function lbHideThumb(th) {   // one at a time: its media is in the air
+  document.querySelectorAll('.lb-src').forEach(x => x.classList.remove('lb-src'));
+  if (th) th.classList.add('lb-src');
+}
+// Where a w × h media centred in the viewer must go to sit exactly on a thumbnail (cut like it when that one is cropped).
+function lbOnThumb(th, w, h) {
+  const r = th.getBoundingClientRect(), v = $lbWrap.getBoundingClientRect();
+  const crop = getComputedStyle(th).objectFit === 'cover';
+  const s = Math[crop ? 'max' : tr('min')](r.width / w, r.height / h);
+  const x = Math.max(0, (w - r.width / s) / 2), y = Math.max(0, (h - r.height / s) / 2);
+  const round = (parseFloat(getComputedStyle(th.parentElement).borderRadius) || 0) / s;
+  return {
+    transform: `translate(${r.left + r.width / 2 - v.left - v.width / 2}px,${r.top + r.height / 2 - v.top - v.height / 2}px) scale(${s})`,
+    clipPath: crop ? `inset(${y}px ${x}px round ${round}px)` : '',
+  };
+}
+const LB_UNCUT = 'inset(0px 0px round 0px)';
+// Opening: the thumbnail itself grows to full screen at once; the real media replaces it when it is loaded.
+function lbFlyIn() {
+  const th = lbThumb(), el = $lbSlide;
+  if (!th || !th.naturalWidth || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const c = document.createElement('canvas');   // drawn now: an <img> would load again
+  c.className = 'lb-fly';
+  c.width = th.naturalWidth; c.height = th.naturalHeight;
+  c.getContext('2d').drawImage(th, 0, 0);
+  const k = Math.min($lbWrap.clientWidth / c.width, $lbWrap.clientHeight / c.height), w = c.width * k, h = c.height * k;
+  c.style.cssText = `width:${w}px;height:${h}px;left:calc(50% - ${w / 2}px);top:calc(50% - ${h / 2}px)`;
+  el.classList.add('fly');
+  el.prepend(c);
+  const from = lbOnThumb(th, w, h), how = { duration: 340, easing: 'cubic-bezier(.4,0,.2,1)' };   // a soft start: the growth is seen
+  c.style.transform = from.transform; c.style.clipPath = from.clipPath;
+  document.getElementById('lb-meta').classList.add('empty');   // the last media's date (loadLbMeta puts the new one)
+  requestAnimationFrame(() => requestAnimationFrame(() => {    // the viewer is on screen: its first drawing doesn't eat the start
+    c.style.transform = c.style.clipPath = '';
+    c.animate([{ transform: from.transform }, { transform: 'none' }], how);   // alone: it then runs outside the page's thread
+    if (from.clipPath) c.animate([{ clipPath: from.clipPath }, { clipPath: LB_UNCUT }], how);
+  }));
+  lbHideThumb(th);
+  const show = () => {
+    if (!c.isConnected) return;   // swiped away or closed
+    const m = el.querySelector('img,video');
+    if (!el.classList.contains('loaded') || (m && m.tagName === 'VIDEO' && m.readyState < 2)) { setTimeout(show, 50); return; }
+    el.classList.remove('fly');
+    setTimeout(() => c.remove(), 240);   // once the media has faded in over it
+  };
+  setTimeout(show, 400);
+  return true;
+}
+let lbShowT = 0;
+function lbShowNow() {   // the end of the flight, or a finger / key before it
+  if (!lbShowT) return;
+  clearTimeout(lbShowT); lbShowT = 0;
+  lbShow();
 }
 // (Re)build the three slides around lbIdx: the current one first so it loads first.
 function lbShow() {
@@ -131,15 +203,17 @@ function closeLb(fromDrag = false) {
   if ($scrub && currentView === 'list' && allGroups.length >= 2) { $scrub.hidden = false; positionScrubber(); }
   // cut the sound at once (a drag-close still shows the frame flying back to the grid); unload after
   for (const el of lbSlides) for (const m of el.querySelectorAll('video,audio')) { m.muted = true; m.pause(); }
-  lbCloseT = setTimeout(lbCleanup, 260);
+  clearTimeout(lbShowT); lbShowT = 0;
+  lbCloseT = setTimeout(lbCleanup, 300);
 }
 let lbCloseT = 0;
 function lbCleanup() {
   lbCloseT = 0;
   $lb.classList.remove('opening');
+  lbHideThumb(null);
   for (const el of lbSlides) {
     lbTeardownMedia(el.querySelector('video,audio'));
-    el.innerHTML = ''; el.dataset.idx = ''; el.classList.remove('loaded'); el.style.cssText = '';
+    el.innerHTML = ''; el.dataset.idx = ''; el.classList.remove('loaded', 'fly'); el.style.cssText = '';
   }
   $lbBg.style.cssText = '';
   $lb.style.removeProperty('--lb-chrome');
@@ -163,22 +237,34 @@ function lbSyncGrid() {
 // shows the grid behind the media and lands the media on it. Null when the viewer wasn't opened from it.
 function lbGridCell() {
   if (!lbSyncOnClose || currentView !== 'list') return null;
-  const cell = $main.querySelector(`.media-cell[data-idx="${lbIdx}"]`);
-  if (!cell) { lbSyncGrid(); return null; }   // its day isn't drawn yet: scroll there, the virtualizer draws it
+  const find = () => $main.querySelector(`.media-cell[data-idx="${lbIdx}"]`);
+  let cell = find();
+  if (!cell) {                                 // its day isn't drawn yet
+    const grid = [...$main.querySelectorAll('.media-grid[data-gi]')].find(g => +g.dataset.from + +g.dataset.n > lbIdx);
+    if (grid) _fillGrid(grid);
+    cell = find();
+    if (!cell) return null;
+  }
   const r = cell.getBoundingClientRect(), s = $scroll.getBoundingClientRect();
   if (r.top < s.top || r.bottom > s.bottom) $scroll.scrollTop += r.top - s.top - (s.height - r.height) / 2;
   return cell;
 }
 
 // A neighbour: a still preview (photo, first frame of a video muted, the voice-note icon), or empty past the ends.
-function lbFill(el, idx) {
+function lbFill(el, idx, list = flatItems) {
   lbTeardownMedia(el.querySelector('video,audio'));
-  el.innerHTML = '';
+  const fly = idx === lbIdx && list === flatItems && el.querySelector('.lb-fly');   // the thumbnail growing stays under it
+  for (const x of [...el.childNodes]) if (x !== fly) x.remove();
   el.classList.remove('loaded');
-  const item = flatItems[idx];
+  if (!fly) el.classList.remove('fly');
+  const item = list[idx];
   el.dataset.idx = item ? String(idx) : '';
   if (!item) return;
-  const done = () => el.classList.add('loaded');
+  const done = () => {
+    const m = el.querySelector('img,video'), w = m && (m.naturalWidth || m.videoWidth), h = m && (m.naturalHeight || m.videoHeight);
+    if (w && h) m.style.setProperty('--r', w / h);
+    el.classList.add('loaded');
+  };
   if (item.type === 'audio') {
     const wrap = document.createElement('div');
     wrap.className = 'audio-player';
@@ -251,6 +337,7 @@ function lbDeactivate(el) {
   const item = flatItems[idx];
   if (item && item.type === 'image') { const img = el.querySelector('img'); if (img) { img.style.transform = ''; img.style.transition = ''; } }
   else lbFill(el, idx);
+  el.querySelector('.lb-fly')?.remove(); el.classList.remove('fly');
   el.style.cssText = '';
 }
 // A video the engine can't decode (HEVC in Chromium on Linux, and on Windows without hardware
@@ -263,7 +350,7 @@ function lbArmVideo(v, item, el) {
     v.dataset.h264 = '1';
     wait = document.createElement('div');
     wait.className = 'lb-wait';
-    wait.innerHTML = '<div class="spinner"></div><span>Préparation de la vidéo…</span>';
+    wait.innerHTML = tr('<div class="spinner"></div><span>Préparation de la vidéo…</span>');
     el.appendChild(wait);
     v.src = murl(item.path) + '?h264=1';
     return true;
@@ -293,9 +380,9 @@ function lbCtrlAutoHide() {
 function lbBuildControls(m) {
   const bar = document.createElement('div');
   bar.className = 'lb-ctrl';
-  bar.innerHTML = `<button class="lb-pp" aria-label="Lecture ou pause">${PLAY_SVG}</button>`
+  bar.innerHTML = tr`<button class="lb-pp" aria-label="Lecture ou pause">${PLAY_SVG}</button>`
     + `<span class="lb-cur">0:00</span>`
-    + `<input class="lb-seek" type="range" min="0" max="1000" value="0" aria-label="Progression">`
+    + tr`<input class="lb-seek" type="range" min="0" max="1000" value="0" aria-label="Progression">`
     + `<span class="lb-dur">0:00</span>`;
   const pp = bar.querySelector('.lb-pp'), seek = bar.querySelector('.lb-seek');
   const cur = bar.querySelector('.lb-cur'), dur = bar.querySelector('.lb-dur');
@@ -307,8 +394,8 @@ function lbBuildControls(m) {
   seek.addEventListener('change', () => { m.currentTime = seekTime(); seeking = false; lbShowCtrl(); });
   m.addEventListener('timeupdate', () => {
     if (seeking || !m.duration) return;
-    seek.value = Math.round(m.currentTime / m.duration * 1000);
-    cur.textContent = fmtDur(m.currentTime | 0);
+    seek.value = Math.round(lbNow(m) / m.duration * 1000);
+    cur.textContent = fmtDur(lbNow(m) | 0);
   });
   m.addEventListener('loadedmetadata', () => { dur.textContent = fmtDur(m.duration | 0); setPP(); });
   m.addEventListener('play',  () => { setPP(); lbCtrlAutoHide(); });
@@ -334,7 +421,7 @@ function lbMenu(open) {
 function lbSetInfo(on) {
   lbInfoOn = on;
   $lb.classList.toggle('info-on', on);
-  document.getElementById('lb-info-label').textContent = on ? 'Masquer les informations' : 'Informations';
+  document.getElementById('lb-info-label').textContent = on ? tr('Masquer les informations') : tr('Informations');
   try { localStorage.setItem('memora.lbInfo', on ? '1' : '0'); } catch (e) {}
 }
 lbSetInfo(lbInfoOn);
@@ -356,7 +443,7 @@ async function _lbBlob(item) {
 
 // The voice video's caption: « Vocal de Léa », then the group and the date.
 function lbVoiceLines(item) {
-  return [item.by ? `Vocal de ${item.by}` : 'Vocal', [item.in || item.conv, lbShareText(item)].filter(Boolean).join(' · ')];
+  return [item.by ? tr`Vocal de ${nameOf(item.by)}` : tr('Vocal'), [item.in || item.conv, lbShareText(item)].filter(Boolean).join(' · ')];
 }
 
 // Wire the menu for the current item; only the actions that work here are shown.
@@ -373,7 +460,7 @@ function lbActions(item) {
   reveal.hidden = !desk;
   save.hidden = !(native && window.MEMORA_NATIVE.exportItems);
   if (!save.hidden) document.getElementById('lb-save-label').textContent =
-    window.MEMORA_NATIVE.exportLabel ? 'Enregistrer dans ' + window.MEMORA_NATIVE.exportLabel : 'Enregistrer';
+    window.MEMORA_NATIVE.exportLabel ? tr`Enregistrer dans ${window.MEMORA_NATIVE.exportLabel}` : tr('Enregistrer');
 
   // Partager: on the phone the native share sheet sends the real file + a date/time caption to edit;
   // in a browser the Web Share API; otherwise an image goes to the clipboard, anything else is downloaded.
@@ -381,8 +468,8 @@ function lbActions(item) {
     lbMenu(false);
     const text = lbShareText(item);
     if (native && window.MEMORA_NATIVE.shareItems) {
-      try { if (await window.MEMORA_NATIVE.shareItems(currentSource, [item.path], text)) lbToast('Partagé'); }
-      catch (e) { lbToast('Partage impossible'); }
+      try { if (await window.MEMORA_NATIVE.shareItems(currentSource, [item.path], text)) lbToast(tr('Partagé')); }
+      catch (e) { lbToast(tr('Partage impossible')); }
       return;
     }
     try {
@@ -392,8 +479,8 @@ function lbActions(item) {
         if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, title: name }); return; }
       }
     } catch (e) { if (e.name === 'AbortError') return; }
-    if (canCopy) { await copy.onclick(); lbToast('Image copiée : colle-la où tu veux'); }
-    else { $lbDl.onclick(); lbToast('Fichier téléchargé : tu peux l’envoyer'); }
+    if (canCopy) { await copy.onclick(); lbToast(tr('Image copiée : colle-la où tu veux')); }
+    else { $lbDl.onclick(); lbToast(tr('Fichier téléchargé : tu peux l’envoyer')); }
   };
   // « Envoyer à » (the phone's strip under the media): the same share; a voice note goes as a video of its bars
   const send = document.getElementById('lb-send');
@@ -406,7 +493,7 @@ function lbActions(item) {
         try {
           const o = { ...(await voiceBars(murl(item.path))), lines: lbVoiceLines(item) };
           // its own name: on a server the voice note itself is downloaded next to it as « <name>.mp4 »
-          if (await window.MEMORA_NATIVE.shareVoiceVideo(currentSource, item.path, o, name.replace(/\.[^.]+$/, '') + '-vocal.mp4', lbShareText(item))) lbToast('Partagé');
+          if (await window.MEMORA_NATIVE.shareVoiceVideo(currentSource, item.path, o, name.replace(/\.[^.]+$/, '') + '-vocal.mp4', lbShareText(item))) lbToast(tr('Partagé'));
         } catch (e) {
           // not the page-made video: on iOS it has no duration in the file and Snapchat refuses it (« moins de 300 secondes »)
           console.warn('[voice video] native', e);
@@ -430,8 +517,8 @@ function lbActions(item) {
   // Enregistrer (phone): into the camera roll, with a confirmation.
   save.onclick = async () => {
     lbMenu(false);
-    try { lbToast(await window.MEMORA_NATIVE.exportItems(currentSource, [item.path]) || 'Enregistré'); }
-    catch (e) { lbToast('Enregistrement impossible'); }
+    try { lbToast(await window.MEMORA_NATIVE.exportItems(currentSource, [item.path]) || tr('Enregistré')); }
+    catch (e) { lbToast(tr('Enregistrement impossible')); }
   };
   copy.onclick = async () => {
     lbMenu(false);
@@ -445,8 +532,8 @@ function lbActions(item) {
         blob = await new Promise(res => c.toBlob(res, 'image/png'));
       }
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      lbToast('Image copiée');
-    } catch (e) { lbToast('Copie impossible'); }
+      lbToast(tr('Image copiée'));
+    } catch (e) { lbToast(tr('Copie impossible')); }
   };
   $lbDl.onclick = () => {
     lbMenu(false);
@@ -460,7 +547,7 @@ function lbActions(item) {
   reveal.onclick = async () => {
     lbMenu(false);
     const ok = await window.pywebview.api.reveal_media(currentSource, item.path);
-    if (!ok) lbToast('Fichier introuvable');
+    if (!ok) lbToast(tr('Fichier introuvable'));
   };
 }
 
@@ -493,9 +580,10 @@ function autoNext() {
 // first, so quick taps never skip or lose a media (WebKit's touch + emulated mouse used to fire twice).
 let lbAnim = null;
 function navLb(dir) {
+  lbShowNow();
   lbAnimEnd(true);
   const next = lbIdx + dir;
-  if (next < 0 || next >= flatItems.length) { lbTrackTo(0, 200); return; }
+  if (next < 0 || next >= flatItems.length) { if (!lbStoryStep(dir)) lbTrackTo(0, 200); return; }   // past a story's end: the next one
   lbResetZoom(); lbApplyZoom(false);
   lbTrackTo(-dir * lbStep(), 240);
   lbAnim = { dir, t: setTimeout(() => lbAnimEnd(true), 260) };
@@ -503,19 +591,41 @@ function navLb(dir) {
 // Land the running step: the slides rotate, the new neighbour loads. apply=false just drops it.
 function lbAnimEnd(apply) {
   if (!lbAnim) return;
-  const { dir, t } = lbAnim;
+  const { dir, t, story } = lbAnim;
   clearTimeout(t);
   lbAnim = null;
   if (!apply) return;
   const old = lbSlides[1];
   if (dir > 0) lbSlides.push(lbSlides.shift()); else lbSlides.unshift(lbSlides.pop());
-  lbIdx += dir;
+  if (story) { lbStories.i += dir; flatItems = lbStories.cards[lbStories.i].items; lbIdx = 0; }
+  else lbIdx += dir;
   lbDeactivate(old);
   lbTrackTo(0);
   lbPlace();
   lbActivate(lbSlides[1], lbIdx);
-  lbFill(dir > 0 ? lbSlides[2] : lbSlides[0], lbIdx + dir);
+  if (story) { lbFill(lbSlides[0], -1); lbFill(lbSlides[2], 1); }
+  else lbFill(dir > 0 ? lbSlides[2] : lbSlides[0], lbIdx + dir);
   updateNavArrows();
+}
+
+// Souvenir stories (opened from the carousel): taps move through a card's snaps, a swipe (or a tap past
+// either end) slides to the previous / next card, its first snap shown in the neighbour slide.
+let lbStories = null;   // {cards: [{items}], i}
+const lbStoryItems = dir => lbStories ? (lbStories.cards[lbStories.i + dir] || {}).items : null;
+function lbStoryPeek() { lbFill(lbSlides[0], 0, lbStoryItems(-1) || []); lbFill(lbSlides[2], 0, lbStoryItems(1) || []); }
+function lbStoryStep(dir, peeked = false) {   // peeked: a swipe already shows it
+  const items = lbStoryItems(dir);
+  if (!items || !items.length) return false;
+  lbResetZoom(); lbApplyZoom(false);
+  if (!peeked) lbFill(lbSlides[dir > 0 ? 2 : 0], 0, items);
+  lbTrackTo(-dir * lbStep(), 240);
+  lbAnim = { dir, story: true, t: setTimeout(() => lbAnimEnd(true), 260) };
+  return true;
+}
+// A swipe that doesn't go through: the track comes back, a story's neighbours are its own snaps again.
+function lbSwipeBack() {
+  lbTrackTo(0, 200);
+  if (lbStories) { lbFill(lbSlides[0], lbIdx - 1); lbFill(lbSlides[2], lbIdx + 1); }
 }
 
 // Clean display (photo): a center tap hides the header and the informations line.
@@ -568,25 +678,98 @@ function lbKeepTime(m, t) {
   setTimeout(fix, 150);
   m.addEventListener('loadedmetadata', fix, { once: true });
 }
+// ── 2× without a pause (WebKit: iPhone, Mac) ──
+// WebKit freezes the picture about 0.3 s at every change of speed, sound or not. So the video keeps its speed:
+// a second player of the same file, started at 2× under the finger, takes its place once it runs and both show
+// the same moment; on release it goes on until the video, moved a little ahead, runs again where it arrives.
+const LB_TWIN = /Apple/.test(navigator.vendor) && 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+const LB_TWIN_FRAMES = 4;   // drawn before a player is trusted to run (its first ones come before a short stall)
+let lbTwin = null;   // {m: the video, v: its 2× twin, on: the twin is the one shown, back: released, ready: the awaited one runs}
+const lbTwinLag = { up: 0.4, back: 0.4 };   // seconds a player takes to run here, measured each time: where to start it
+function lbTwinStart(m) {
+  lbTwinEnd();
+  const v = document.createElement('video'), tw = lbTwin = { m, v, on: false, back: false, ready: false };
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  v.style.cssText = `position:absolute;left:${m.offsetLeft}px;top:${m.offsetTop}px;width:${m.offsetWidth}px;height:${m.offsetHeight}px;`
+    + `opacity:0;transition:none;transform:${m.style.transform || 'none'}`;
+  v.addEventListener('loadedmetadata', () => { v.playbackRate = 2; v.play().catch(() => {}); }, { once: true });
+  v.addEventListener('timeupdate', () => { if (tw.on) m.dispatchEvent(new Event('timeupdate')); });   // the progress bar
+  v.addEventListener('ended', () => { if (lbTwin !== tw || !tw.on) return; m.currentTime = m.duration; lbTwinEnd(); });
+  v.src = m.currentSrc.split('#')[0] + '#t=' + (m.currentTime + lbTwinLag.up).toFixed(2);   // where the video will be once it runs
+  m.after(v);
+  lbTwinWait(tw, v, 'up');
+  (function step() {
+    if (lbTwin !== tw) return;
+    if (lbMedia() !== m) { lbTwinEnd(); return; }              // swiped away, or closed
+    if (tw.ready && v.currentTime >= m.currentTime) {
+      if (tw.back) { lbTwinEnd(); return; }
+      if (lbFast && !tw.on) {
+        tw.on = true;
+        v.style.opacity = '1';
+        v.muted = m.muted; m.muted = true;
+      }
+    }
+    requestAnimationFrame(step);
+  })();
+}
+function lbTwinWait(tw, el, way) {   // until `el` really draws pictures
+  const t0 = performance.now();
+  let n = 0;
+  tw.ready = false;
+  const seen = () => {
+    if (lbTwin !== tw || (way === 'up') === tw.back) return;
+    if (el.seeking) n = 0;
+    if (++n < LB_TWIN_FRAMES) { el.requestVideoFrameCallback(seen); return; }
+    tw.ready = true;
+    lbTwinLag[way] = Math.min(1, (performance.now() - t0) / 1000);
+  };
+  el.requestVideoFrameCallback(seen);
+}
+function lbTwinBack() {   // released: the video joins the twin a little ahead of it
+  const tw = lbTwin;
+  if (!tw || !tw.on) { lbTwinEnd(); return; }
+  const { m, v } = tw;
+  tw.back = true;
+  m.currentTime = Math.min(m.duration, v.currentTime + 2 * lbTwinLag.back);   // the twin covers twice the wait
+  lbTwinWait(tw, m, 'back');
+}
+function lbTwinEnd() {
+  const tw = lbTwin;
+  if (!tw) return;
+  lbTwin = null;
+  if (tw.on && tw.m.isConnected) tw.m.muted = tw.v.muted;
+  tw.v.remove();
+  lbTeardownMedia(tw.v);
+}
+// what the progress bar shows
+const lbNow = m => lbTwin && lbTwin.on && lbTwin.m === m ? lbTwin.v.currentTime : m.currentTime;
+
+let lbTwinT = 0;
+function lbHoldCancel() {   // the finger moved or lifted before the 2×
+  clearTimeout(lbHoldT); clearTimeout(lbTwinT);
+  if (!lbFast && lbTwin && !lbTwin.on) lbTwinEnd();
+}
 function lbHoldStart(x) {
-  clearTimeout(lbHoldT);
+  lbHoldCancel();
+  lbTwinEnd();
   const m = lbMedia(), r = $lbWrap.getBoundingClientRect();
   if (!m || (x > r.left + r.width / 3 && x < r.right - r.width / 3)) return;
+  const twin = LB_TWIN && m.tagName === 'VIDEO' && !m.ended;
+  if (twin) lbTwinT = setTimeout(() => lbTwinStart(m), 120);   // not on a quick tap
   lbHoldT = setTimeout(() => {
     lbFast = true;
-    const t = m.currentTime;
-    m.playbackRate = 2;
-    lbKeepTime(m, t);
+    if (!twin) { const t = m.currentTime; m.playbackRate = 2; lbKeepTime(m, t); }
     if (m.paused && !m.ended) m.play().catch(() => {});
     $lb.classList.add('fast');
   }, 350);
 }
 function lbHoldEnd() {   // true when a 2× hold just ended (the release is not a tap or a swipe)
-  clearTimeout(lbHoldT);
+  lbHoldCancel();
   if (!lbFast) return false;
   lbFast = false; lbFastEnd = performance.now();
   const m = lbMedia();
-  if (m) { const t = m.currentTime; m.playbackRate = 1; lbKeepTime(m, t); }
+  if (lbTwin) lbTwinBack();
+  else if (m && m.playbackRate !== 1) { const t = m.currentTime; m.playbackRate = 1; lbKeepTime(m, t); }
   $lb.classList.remove('fast');
   return true;
 }
@@ -632,17 +815,24 @@ function lbDragBack() {
   $lb.style.removeProperty('--lb-chrome');
   $lb.classList.remove('dragging');
 }
-// Released low enough: the media flies back onto its cell in the grid (or fades away), then closes.
-function lbDragClose() {
-  const media = lbZoomEl() || $lbSlide.firstElementChild;
-  const cell = lbGridCell();
-  $lbSlide.style.transition = 'transform 260ms cubic-bezier(.2,.8,.2,1), opacity 160ms ease 110ms';
+// Closing (dragged low enough, ×, Escape): the whole media shrinks back onto its thumbnail (or fades away).
+function lbFlyClose() {
+  if (!$lb.classList.contains('open')) return;
+  lbAnimEnd(true);                             // a step under way lands: its media is the one that flies
+  if (lbScale > 1) { lbResetZoom(); lbApplyZoom(false); }
+  const media = ($lbSlide.classList.contains('fly') && $lbSlide.querySelector('.lb-fly')) || lbZoomEl() || $lbSlide.firstElementChild;
+  const th = lbThumb();
+  lbHideThumb(th);
+  $lbSlide.querySelector('.lb-ctrl')?.remove();   // it would shrink along
+  $lbSlide.style.transition = 'transform 280ms cubic-bezier(.2,.8,.2,1), opacity 90ms ease 200ms';
   $lbBg.style.transition = 'opacity 200ms ease';
   $lbBg.style.opacity = '0';
-  if (cell && media) {
-    const c = cell.getBoundingClientRect(), w = $lbWrap.getBoundingClientRect();
-    const s = Math.max(c.width / (media.offsetWidth || c.width), c.height / (media.offsetHeight || c.height));
-    $lbSlide.style.transform = `translate(${c.left + c.width / 2 - (w.left + w.width / 2)}px,${c.top + c.height / 2 - (w.top + w.height / 2)}px) scale(${s})`;
+  if (th && media && media.offsetWidth) {
+    const to = lbOnThumb(th, media.offsetWidth, media.offsetHeight);
+    $lbSlide.style.transform = to.transform;
+    if (to.clipPath) media.animate([{ clipPath: LB_UNCUT }, { clipPath: to.clipPath }],
+      { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+    setTimeout(() => th.classList.remove('lb-src'), 200);   // back under the media, which fades onto it
   } else {
     $lbSlide.style.transform += ' translateY(120px) scale(.8)';
   }
@@ -663,14 +853,15 @@ $lbWrap.addEventListener('pointerdown', e => {
   try { $lbWrap.setPointerCapture(e.pointerId); } catch (err) {}
   lbPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (lbPtrs.size === 2) {                                   // second finger: pinch
-    clearTimeout(lbHoldT);
-    if (lbG && lbG.mode === 'swipe') lbTrackTo(0, 200);
+    lbHoldCancel();
+    if (lbG && lbG.mode === 'swipe') lbSwipeBack();
     if (lbG && lbG.mode === 'drag') lbDragBack();
     const [d, mx, my] = lbPair();
     lbG = { mode: 'pinch', d0: d, mx0: mx, my0: my, s0: lbScale, tx0: lbTx, ty0: lbTy };
     return;
   }
   if (lbPtrs.size > 2) return;
+  lbShowNow();
   lbAnimEnd(true);                                           // grab a running step: it lands, the finger takes over
   lbG = { mode: 'tap', x0: e.clientX, y0: e.clientY, t0: performance.now(), tx0: lbTx, ty0: lbTy, lastX: e.clientX, lastT: performance.now(), vx: 0, vy: 0 };
   lbHoldStart(e.clientX);                                    // self-gates to the side thirds, media only
@@ -701,18 +892,18 @@ $lbWrap.addEventListener('pointermove', e => {
   const dx = e.clientX - lbG.x0, dy = e.clientY - lbG.y0;
   if (lbG.mode === 'tap') {
     if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-    clearTimeout(lbHoldT);
+    lbHoldCancel();
     if (lbScale > 1) lbG.mode = 'pan';
-    else if (Math.abs(dx) > Math.abs(dy)) lbG.mode = 'swipe';
+    else if (Math.abs(dx) > Math.abs(dy)) { lbG.mode = 'swipe'; if (lbStories) lbStoryPeek(); }
     else if (dy > 0) {
       lbG.mode = 'drag';
       $lb.classList.add('dragging');
-      lbGridCell();                                          // the grid behind already on this media
+      lbHideThumb(lbThumb());                                // the grid behind already on this media, its place empty
     } else lbG.mode = 'none';
   }
   if (lbG.mode === 'pan') { lbTx = lbG.tx0 + dx; lbTy = lbG.ty0 + dy; lbClampPan(); lbApplyZoom(false); }
   else if (lbG.mode === 'swipe') {
-    const edge = (dx > 0 && lbIdx <= 0) || (dx < 0 && lbIdx >= flatItems.length - 1);
+    const edge = lbStories ? !lbStoryItems(dx > 0 ? -1 : 1) : (dx > 0 && lbIdx <= 0) || (dx < 0 && lbIdx >= flatItems.length - 1);
     lbTrackTo(edge ? dx * 0.3 : dx);                         // rubber band past the first / last media
   } else if (lbG.mode === 'drag') lbDragSet(dx, dy);
 });
@@ -730,7 +921,7 @@ function lbPointerEnd(e, cancel) {
   }
   lbG = null;
   if (lbHoldEnd() || cancel) {
-    if (g.mode === 'swipe') lbTrackTo(0, 200);
+    if (g.mode === 'swipe') lbSwipeBack();
     if (g.mode === 'drag') lbDragBack();
     return;
   }
@@ -740,9 +931,10 @@ function lbPointerEnd(e, cancel) {
   } else if (g.mode === 'swipe') {
     const dir = dx < 0 ? 1 : -1, next = lbIdx + dir;
     const far = Math.abs(dx) > $lbWrap.clientWidth * 0.2 || (Math.abs(g.vx) > 0.45 && Math.sign(g.vx) === Math.sign(dx));
-    if (far && next >= 0 && next < flatItems.length) navLb(dir); else lbTrackTo(0, 200);
+    if (lbStories) { if (!(far && lbStoryStep(dir, true))) lbSwipeBack(); }   // a story: swipe = previous / next card
+    else if (far && next >= 0 && next < flatItems.length) navLb(dir); else lbTrackTo(0, 200);
   } else if (g.mode === 'drag') {
-    if (dy > 120 || g.vy > 0.6) lbDragClose(); else lbDragBack();
+    if (dy > 120 || g.vy > 0.6) lbFlyClose(); else lbDragBack();
   }
 }
 $lbWrap.addEventListener('pointerup', e => lbPointerEnd(e, false));
@@ -765,7 +957,7 @@ $lbWrap.addEventListener('wheel', e => {
   if (Math.abs(lbWheelAcc) > 60) { navLb(lbWheelAcc > 0 ? 1 : -1); lbWheelLock = true; lbWheelAcc = 0; }
 }, { passive: false });
 
-$lbClose.addEventListener('click', closeLb);
+$lbClose.addEventListener('click', lbFlyClose);
 // Leaving the app or locking the phone: a video or voice note doesn't wait in the viewer (nor on the lock
 // screen's player, which a paused media with a source keeps there). Close it and unload every media now:
 // timers sleep in the background, so the clean-up runs at once, not after the close animation.
@@ -792,7 +984,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'ArrowLeft')  navLb(-1);
   if (e.key === 'ArrowRight') navLb(1);
-  if (e.key === 'Escape') { if (!$lbMenu.hidden) lbMenu(false); else closeLb(); }
+  if (e.key === 'Escape') { if (!$lbMenu.hidden) lbMenu(false); else lbFlyClose(); }
 });
 
 // Desktop nav arrows (hidden on touch by CSS; side taps handle touch navigation)
@@ -800,9 +992,15 @@ document.getElementById('lb-prev').addEventListener('click', e => { e.stopPropag
 document.getElementById('lb-next').addEventListener('click', e => { e.stopPropagation(); navLb(1); });
 
 // ── Random button ────────────────────────────────────────────────────────────
+function lbRandom() {   // another media than the one shown
+  let i = Math.floor(Math.random() * flatItems.length);
+  if (i === lbIdx && $lb.classList.contains('open')) i = (i + 1) % flatItems.length;
+  return i;
+}
 document.getElementById('random-btn').addEventListener('click', () => {
   buildFlat();                         // pick from the whole grid, not a souvenir/map list left in flatItems
   if (!flatItems.length) return;
-  const idx = Math.floor(Math.random() * flatItems.length);
-  openLb(idx);                         // fromList = false: a random pick must not move the grid on close
+  openLb(lbRandom());                  // fromList = false: a random pick must not move the grid on close
+  $lbDice.hidden = false;              // the dice stays at hand in the viewer
 });
+$lbDice.addEventListener('click', () => { lbHoldEnd(); lbIdx = lbRandom(); lbShow(); });

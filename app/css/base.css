@@ -187,8 +187,7 @@ html,body{
   display:inline-flex;align-items:center;gap:4px;
   padding:3px 9px;
   border-radius:999px;
-  background:rgba(0,0,0,0.42);
-  backdrop-filter:blur(6px);
+  background:rgba(0,0,0,0.55);   /* no backdrop blur: ten of them made the top of the list stutter */
   color:#fff;
   font-size:10.5px;font-weight:700;letter-spacing:0.01em;
   text-transform:uppercase;
@@ -197,14 +196,15 @@ html,body{
   position:absolute;left:11px;right:11px;bottom:11px;
   color:#fff;
 }
-.souv-title{font-size:15px;font-weight:700;line-height:1.15;letter-spacing:-0.01em}
+.souv-title,.souv-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.souv-title{font-size:15px;font-weight:700;line-height:1.15;letter-spacing:-0.01em;padding-bottom:1px}
 .souv-sub{margin-top:3px;font-size:11.5px;font-weight:500;color:rgba(255,255,255,0.82)}
 .souv-reroll{
   position:absolute;top:7px;right:7px;
   width:28px;height:28px;
   display:flex;align-items:center;justify-content:center;
   border:none;border-radius:999px;
-  background:rgba(0,0,0,0.42);backdrop-filter:blur(6px);
+  background:rgba(0,0,0,0.55);
   color:#fff;font-size:15px;cursor:pointer;
   -webkit-tap-highlight-color:transparent;
 }
@@ -305,7 +305,7 @@ html,body{
 
 .media-cell{
   position:relative;
-  aspect-ratio:1/1;
+  aspect-ratio:9/16;   /* a snap's own shape; = CELL_RATIO in grid.js */
   overflow:hidden;
   background:var(--bg2);
   cursor:pointer;
@@ -319,7 +319,7 @@ html,body{
 
 .media-cell img{
   width:100%;height:100%;
-  object-fit:cover;
+  object-fit:contain;   /* the whole picture, never cropped */
   display:block;
 }
 .cell-by{position:absolute;left:0;right:0;bottom:0;padding:16px 7px 5px;pointer-events:none;
@@ -342,7 +342,7 @@ html,body{
 .video-badge svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 /* a cell with a caption (Chat Media: sender, group): the duration goes to the top-left corner, so the
    caption keeps the whole width (the top-right one is the selection circle) */
-.media-cell:has(.cell-by) .video-badge{top:6px;left:7px;bottom:auto;right:auto}
+.cell-by~.video-badge{top:6px;left:7px;bottom:auto;right:auto}
 .audio-cell{
   display:flex;align-items:center;justify-content:center;
   background:linear-gradient(135deg,#5b57d6,#8a56d6);
@@ -417,6 +417,7 @@ html,body{
   display:flex;align-items:center;justify-content:center;
   -webkit-tap-highlight-color:transparent;
 }
+#lb-dice[hidden]{display:none}
 /* "Défilement auto": iOS-style switch (a native checkbox) */
 .lb-auto{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:12.5px;font-weight:600;
   color:rgba(255,255,255,0.85);-webkit-tap-highlight-color:transparent}
@@ -433,8 +434,11 @@ html,body{
   display:flex;align-items:center;justify-content:center;
   overflow:hidden;
   position:relative;
+  container-type:size;
   touch-action:none;   /* every gesture (swipe, pinch, drag down) is handled in JS (lightbox.js) */
 }
+/* taken off the screen, the media shows whole, over the strip at the bottom too */
+#lightbox.dragging .lb-media-wrap,#lightbox:not(.open) .lb-media-wrap{overflow:visible}
 .lb-track{position:absolute;inset:0;will-change:transform}
 .lb-slide{
   position:absolute;inset:0;
@@ -445,6 +449,7 @@ html,body{
 #lightbox.dragging .lb-header,#lightbox.dragging .lb-meta,#lightbox.dragging .lb-nav,#lightbox.dragging .lb-ctrl{
   opacity:var(--lb-chrome,1)!important;transition:none!important}
 .lb-slide img,.lb-slide video{
+  width:min(100cqw,calc(100cqh * var(--r)));   /* fills the viewer, small files too; --r = width / height (lbFill) */
   max-width:100%;max-height:100%;
   object-fit:contain;
   transform:scale(0.88);
@@ -453,6 +458,9 @@ html,body{
   display:block;
 }
 .lb-slide.loaded img,.lb-slide.loaded video{transform:scale(1);opacity:1}
+.lb-src{visibility:hidden}   /* the thumbnail whose media is in the air (lbThumb) */
+.lb-fly{position:absolute}  /* the thumbnail growing to full screen (lbFlyIn), the media fades in over it */
+.lb-slide.fly img,.lb-slide.fly video{opacity:0;transform:none;transition:none}
 .lb-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
   color:var(--muted);font-size:14px;pointer-events:none}
 
@@ -643,11 +651,11 @@ html,body{
   flex-direction:column;justify-content:center;gap:12%;pointer-events:none}
 .vn-cell .vn-play{width:34%;height:auto;aspect-ratio:1;background:rgba(255,255,255,.18)}
 .vn-cell .vn-play svg{width:46%;height:46%}
-.vn-cell .vn-bars{flex:none;width:100%;height:24%;gap:1.5px}
-.vn-cell .vn-bars i{background:rgba(255,255,255,.4)}
+.vn-cell .vn-bars{flex:none;width:100%;height:24%;gap:1px}
+.vn-cell .vn-bars i{min-width:0;background:rgba(255,255,255,.4)}   /* 28 bars always fit in the cell */
+.vn-cell .vn-bars svg{width:100%;height:100%;fill:none;stroke:rgba(255,255,255,.4);stroke-width:.56}
 .vn-cell .vn-bars i.on{background:#fff}
-.audio-cell:has(.vn.playing){box-shadow:inset 0 0 0 2px #fff}
-.vn-cell.playing{background:none}
+.vn-cell.playing{background:none;box-shadow:inset 0 0 0 2px #fff}
 .vn-cell.fast::after{top:6px;right:6px}
 
 /* ── Chat Media filters (chips = .ch-chip, css/chats.css) ── */

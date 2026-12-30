@@ -25,8 +25,45 @@ async function load() {
     _mediaCache[src] = groups;
     if (src === currentSource && currentView === 'list') show(groups);   // else drawn when the tab comes back
   } catch (e) {
-    if (src === currentSource) showError($main, e, load, src === 'memories' ? 'Impossible d’afficher tes souvenirs' : 'Impossible d’afficher tes médias');
+    if (src === currentSource) showError($main, e, load, src === 'memories' ? tr('Impossible d’afficher tes souvenirs') : tr('Impossible d’afficher tes médias'));
   }
+}
+
+// The library changed under the page (phone: the rest of the first list, an import running): take the new list
+// without moving what is on screen. Waits while a photo is open or a selection is going on (they use positions).
+const _changedT = {};
+async function libraryChanged(src) {
+  clearTimeout(_changedT[src]);
+  if (_mediaPending[src]) await _mediaPending[src].catch(() => {});
+  const old = _mediaCache[src];
+  if (!old) return;                                    // never shown: loaded when its tab opens
+  let g;
+  try { g = await getJSON('/api/media?source=' + encodeURIComponent(src), 'media_' + src + '.json'); } catch (e) { return; }
+  const count = a => a.reduce((n, x) => n + x.items.length, 0), more = count(g) !== count(old);
+  if (src === currentSource && currentView === 'list' && ($lb.classList.contains('open') || selecting)) {
+    _changedT[src] = setTimeout(() => libraryChanged(src), 2000);
+    return;
+  }
+  _mediaCache[src] = g;
+  if (more) { _geoLoaded = false; _statsLoaded = false; if (src === 'memories' && !appImporting) _tripsData = null; }
+  if (src !== currentSource || currentView !== 'list') return;
+  const top = $scroll.scrollTop;
+  allGroups = g;
+  buildChatFilters(); applyFilters(); buildScrubber();
+  if (more) buildSouvenirs();
+  $scroll.scrollTop = top;
+}
+// The phone's import starts / ends (mobile/app/src/bridge.ts): empty views say « Import en cours… » meanwhile.
+function setImporting(on) {
+  appImporting = on;
+  if (currentView === 'list' && !filtGroups.length && _mediaCache[currentSource]) render();
+  if (on) return;
+  _geoLoaded = false; _statsLoaded = false; _tripsData = null;
+  if (currentView === 'list' && allGroups.length) buildSouvenirs();
+  if (currentView === 'map') showMapView();
+  if (currentView === 'stats') showStatsView();
+  CH.list = null;
+  if (currentView === 'chats') showChatsView();        // a conversation being read stays open
 }
 
 function buildFlat() {
@@ -37,11 +74,11 @@ function buildFlat() {
 // ── Chat Media filters: type (photos, videos, voice notes, snaps) + conversation ──
 const cmFilter = { type: 'all', conv: '', person: '' };   // conv: '' | 'grp' (all groups) | 'dm' (one-to-one) | <conversation id> ; person: a sender (a selected group only)
 const CM_TYPES = [
-  ['all',   'Tout',    () => true],
-  ['image', 'Photos',  it => it.type === 'image'],
-  ['video', 'Vidéos',  it => it.type === 'video'],
-  ['audio', 'Vocaux',  it => it.type === 'audio'],
-  ['snap',  'Snaps',   it => !!it.snap],
+  ['all',   tr('Tout'),    () => true],
+  ['image', tr('Photos'),  it => it.type === 'image'],
+  ['video', tr('Vidéos'),  it => it.type === 'video'],
+  ['audio', tr('Vocaux'),  it => it.type === 'audio'],
+  ['snap',  tr('Snaps'),   it => !!it.snap],
 ];
 const _cmConvOk = it => !cmFilter.conv ? true
   : cmFilter.conv === 'grp' ? !!it.grp
@@ -71,7 +108,7 @@ function buildChatFilters() {
   const list = [...convs.values()].sort((a, b) => b.n - a.n);
   const opt = c => `<option value="${esc(c.id)}"${cmFilter.conv === c.id ? ' selected' : ''}>${esc(c.title)} (${c.n})</option>`;
   const sel = v => cmFilter.conv === v ? ' selected' : '';
-  const menu = list.length ? `<select id="cm-conv" aria-label="Conversation">
+  const menu = list.length ? tr`<select id="cm-conv" aria-label="Conversation">
       <option value=""${sel('')}>Tous les chats</option>
       <option value="grp"${sel('grp')}>Tous les groupes</option>
       <option value="dm"${sel('dm')}>Chats privés</option>
@@ -83,9 +120,9 @@ function buildChatFilters() {
   let people = '';
   if (selConv && selConv.grp) {
     const members = [...new Set(inConv.map(it => it.by).filter(Boolean))].sort((a, b) => a.localeCompare(b, LOCALE));
-    if (members.length > 1) people = `<select id="cm-person" aria-label="Membre">
+    if (members.length > 1) people = tr`<select id="cm-person" aria-label="Membre">
         <option value=""${cmFilter.person ? '' : ' selected'}>Tous les membres</option>
-        ${members.map(m => `<option value="${esc(m)}"${cmFilter.person === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}
+        ${members.map(m => `<option value="${esc(m)}"${cmFilter.person === m ? ' selected' : ''}>${esc(nameOf(m))}</option>`).join('')}
       </select>`;
   }
   if (!people) cmFilter.person = '';   // no member list here: forget any stale person
@@ -94,15 +131,15 @@ function buildChatFilters() {
   const t = CM_TYPES.find(x => x[0] === cmFilter.type) || CM_TYPES[0];
   const shown = inConv.reduce((a, it) => a + ((t[2](it) && _cmPersonOk(it)) ? 1 : 0), 0);
   const conv = cmFilter.conv ? (selConv?.title
-    || { grp: 'Tous les groupes', dm: 'Chats privés' }[cmFilter.conv] || '') : '';
-  const sub = cmFilter.person ? `${esc(cmFilter.person)}${conv ? ' · ' + esc(conv) : ''}` : (conv ? esc(conv) : '');
-  el.innerHTML = `<span class="cm-sum">${t[1]} <small>${shown.toLocaleString(LOCALE)}</small>${sub ? ` <em>${sub}</em>` : ''}</span>
+    || { grp: tr('Tous les groupes'), dm: tr('Chats privés') }[cmFilter.conv] || '') : '';
+  const sub = cmFilter.person ? `${esc(nameOf(cmFilter.person))}${conv ? ' · ' + esc(conv) : ''}` : (conv ? esc(conv) : '');
+  el.innerHTML = tr`<span class="cm-sum">${t[1]} <small>${shown.toLocaleString(LOCALE)}</small>${sub ? ` <em>${sub}</em>` : ''}</span>
     <div class="ch-pop">
       <button class="ch-ico${cmFilter.type !== 'all' || cmFilter.conv || cmFilter.person ? ' dot' : ''}" data-pop="cm" aria-label="Filtrer les médias" aria-expanded="false">${CH_ICON_SORT}</button>
       <div class="ch-menu" hidden>
         <div class="ch-mh">Afficher</div>${chips}
-        ${menu ? `<div class="ch-mh">Conversation</div>${menu}` : ''}
-        ${people ? `<div class="ch-mh">Membre</div>${people}` : ''}
+        ${menu ? tr`<div class="ch-mh">Conversation</div>${menu}` : ''}
+        ${people ? tr`<div class="ch-mh">Membre</div>${people}` : ''}
       </div>
     </div>`;
   el.hidden = false;
@@ -147,10 +184,8 @@ function render() {
   listSource = currentSource;   // the source now actually painted into #main-content
   if (!filtGroups.length) {
     $main.innerHTML = appImporting
-      ? `<div class="state-view"><div class="spinner"></div><span>${currentSource === 'chat'
-          ? 'Import en cours… tes Chat Media arrivent ici une fois les souvenirs traités.'
-          : 'Import en cours… tes souvenirs vont apparaître ici au fur et à mesure.'}</span></div>`
-      : `<div class="state-view"><span>${sourceTitles[currentSource] || 'Aucun élément'}</span></div>`;
+      ? tr`<div class="state-view"><div class="spinner"></div><span>Import en cours…</span></div>`
+      : `<div class="state-view"><span>${sourceTitles[currentSource] || tr('Aucun élément')}</span></div>`;
     return;
   }
 
@@ -159,14 +194,16 @@ function render() {
   // fills only the ones near the viewport. data-idx stays the flat index so the
   // lightbox and selection keep working whenever a cell is (re)mounted.
   let cursor = 0;
+  const drawn = [...$main.querySelectorAll('.media-grid[data-filled]')], drawnCells = _groupCells;
   _groupCells = [];
-  const groupsHTML = filtGroups.map((g, gi) => {
+  const groupsHTML = filtGroups.map(g => {
+    const from = cursor;
     const cells = g.items.map(item => {
       const idx = cursor++;
       const vid = item.type === 'video';
       // chat media: who sent it (and in which group), small, at the bottom of the cell
-      const by = item.by ? `<div class="cell-by" title="${esc(item.by + (item.in ? ' · ' + item.in : ''))}">
-          <b>${esc(item.by)}</b>${item.in ? `<span>${esc(item.in)}</span>` : ''}</div>` : '';
+      const by = item.by ? `<div class="cell-by" title="${esc(nameOf(item.by) + (item.in ? ' · ' + item.in : ''))}">
+          <b>${esc(nameOf(item.by))}</b>${item.in ? `<span>${esc(item.in)}</span>` : ''}</div>` : '';
       if (item.type === 'audio') {
         return `
         <div class="media-cell audio-cell${item.d ? ' has-dur' : ''}" data-idx="${idx}">
@@ -196,16 +233,24 @@ function render() {
             </svg>
           </div>
         </div>`;
-    }).join('');
-    _groupCells.push(cells);
+    });
+    let grids = '';
+    for (let i = 0; i < cells.length; i += GRID_CHUNK) {
+      const part = cells.slice(i, i + GRID_CHUNK);
+      grids += `<div class="media-grid" data-gi="${_groupCells.length}" data-from="${from + i}" data-n="${part.length}"></div>`;
+      _groupCells.push(part.join(''));
+    }
     return `
       <div class="date-group" data-date="${g.date}">
         <div class="date-label">${fmtDate(g.date)}</div>
-        <div class="media-grid" data-gi="${gi}" data-n="${g.items.length}"></div>
+        ${grids}
       </div>`;
   }).join('');
 
   $main.innerHTML = '<div id="cap-note"></div>' + groupsHTML;
+  // days already on screen and unchanged keep their elements: no picture blinks when the list grows
+  const grids = $main.querySelectorAll('.media-grid[data-gi]');
+  for (const g of drawn) { const i = +g.dataset.gi; if (_groupCells[i] && drawnCells[i] === _groupCells[i]) grids[i].replaceWith(g); }
   paintCapNote();
   virtualize();
 }
@@ -218,15 +263,15 @@ function paintCapNote() {
   const k = listSource, c = (d && d.counts && d.counts[k]) || 0;
   const tot = c + ((d && d.waiting && d.waiting[k]) || 0), shown = d ? Math.min(c, d.limit || c) : 0;
   if (!d || d.pro || !tot || shown >= tot || capBarOff()) { box.innerHTML = ''; return; }
-  const what = k === 'chat' ? 'Chat Media' : 'souvenirs', n = x => x.toLocaleString(LOCALE);
-  box.innerHTML = `<div class="cap-bar"><div class="t"><b>${n(shown)} ${what} sur ${n(tot)}</b>
+  const what = k === 'chat' ? 'Chat Media' : tr('souvenirs'), n = x => x.toLocaleString(LOCALE);
+  box.innerHTML = tr`<div class="cap-bar"><div class="t"><b>${n(shown)} ${what} sur ${n(tot)}</b>
       <span>Ta version affiche les plus récents.</span><div class="m"><i style="width:${Math.max(2, shown / tot * 100)}%"></i></div></div>
-    <button>${d.plan === 'starter' ? 'Passer à l’illimité' : 'Tout débloquer'}</button>${CAP_X}</div>`;
+    <button>${d.plan === 'starter' ? tr('Passer à l’illimité') : tr('Tout débloquer')}</button>${CAP_X}</div>`;
   box.querySelector('button').onclick = () => document.getElementById('lic-unlock').click();
 }
 
 // The bar can be closed for good (Souvenirs, Chat Media and Chats alike); the unlock stays in Réglages.
-const CAP_X = '<button class="x" aria-label="Fermer">×</button>';
+const CAP_X = tr('<button class="x" aria-label="Fermer">×</button>');
 const capBarOff = () => { try { return localStorage.getItem('memora.capBarOff') === '1'; } catch (e) { return false; } };
 document.addEventListener('click', e => {
   const x = e.target.closest('.cap-bar .x');
@@ -234,12 +279,15 @@ document.addEventListener('click', e => {
   try { localStorage.setItem('memora.capBarOff', '1'); } catch (err) {}
   const bar = x.closest('.cap-bar'), d = window.memoraLic;
   bar.classList.add('closed');
-  bar.innerHTML = `<div class="t">Tu pourras ${d && d.plan === 'starter' ? 'passer à l’illimité' : 'tout débloquer'}
+  bar.innerHTML = tr`<div class="t">Tu pourras ${d && d.plan === 'starter' ? tr('passer à l’illimité') : tr('tout débloquer')}
     à tout moment dans les <b>Réglages</b>.</div>`;
   setTimeout(() => bar.remove(), 5000);
 });
 
-// ── Virtualization (windowing by day) ────────────────────────────────────────
+// ── Virtualization ───────────────────────────────────────────────────────────
+// A day is drawn in grids of GRID_CHUNK cells that stack without a seam: a day of hundreds of media, drawn at
+// once, froze the scroll. Full rows at 2, 3 and 4 columns.
+const GRID_CHUNK = 24;
 // Keep only grids near the viewport populated. Empty grids get a reserved
 // min-height computed from column metrics so the scrollbar is correct.
 let _groupCells = [];
@@ -247,9 +295,10 @@ let _vobs = null;
 
 // Must equal the filled grid's height exactly: WebKit has no scroll anchoring, so any difference shifts the
 // screen each time a day above the viewport is filled or emptied (the grid shook when a scroll came to rest).
+const CELL_RATIO = 16 / 9;   // height / width of a cell (.media-cell aspect-ratio)
 function _gridHeight(n, cols, cellW, gap) {
   const rows = Math.ceil(n / cols) || 1;
-  return rows * (cellW + gap);   // rows-1 gaps between rows + the bottom padding
+  return rows * (cellW * CELL_RATIO + gap);   // rows-1 gaps between rows + the bottom padding
 }
 
 function _fillGrid(grid, cols, cellW, gap) {
@@ -290,20 +339,23 @@ function virtualize() {
     if (!grid.dataset.filled)
       grid.style.minHeight = _gridHeight(+grid.dataset.n, cols, cellW, gap) + 'px';
 
-  // Fill the first few days synchronously so the first screen is never blank,
+  // Fill the first screen synchronously so it is never blank,
   // regardless of when the observer's first callback fires.
-  for (const grid of grids.slice(0, 8)) _fillGrid(grid, cols, cellW, gap);
+  let room = $scroll.clientHeight;
+  for (const grid of grids) {
+    if (room <= 0) break;
+    _fillGrid(grid, cols, cellW, gap);
+    room -= _gridHeight(+grid.dataset.n, cols, cellW, gap);
+  }
 
   _vobs = new IntersectionObserver(entries => {
     for (const e of entries) {
-      const grid = e.target.querySelector('.media-grid[data-gi]');
-      if (!grid) continue;
-      if (e.isIntersecting) _fillGrid(grid, cols, cellW, gap);
-      else _emptyGrid(grid, cols, cellW, gap);
+      if (e.isIntersecting) _fillGrid(e.target, cols, cellW, gap);
+      else _emptyGrid(e.target, cols, cellW, gap);
     }
   }, { root: document.getElementById('content'), rootMargin: '1200px 0px', threshold: 0 });
 
-  $main.querySelectorAll('.date-group').forEach(dg => _vobs.observe(dg));
+  grids.forEach(g => _vobs.observe(g));
 }
 
 // ── Cell interactions (event delegation — bound ONCE on $main, not per cell) ──
@@ -387,7 +439,7 @@ function toggleSel(cell) {
 }
 function updateCount() {
   const n = chosen.size;
-  $selCnt.textContent = n <= 1 ? `${n} sélectionné` : `${n} sélectionnés`;
+  $selCnt.textContent = tn(n, '{n} sélectionné', '{n} sélectionnés');
 }
 $selCancel.addEventListener('click', exitSelect);
 
@@ -397,8 +449,8 @@ const _selExport = () => DEMO ? null
   : window.MEMORA_NATIVE && window.MEMORA_NATIVE.exportItems ? (s, rels) => window.MEMORA_NATIVE.exportItems(s, rels)
   : window.pywebview && window.pywebview.api && window.pywebview.api.export_media ? async (s, rels) => {
       const r = await window.pywebview.api.export_media(s, rels);
-      if (!r || !r.ok) return r && r.cancelled ? '' : 'Export impossible';
-      return `${r.n} exporté${r.n > 1 ? 's' : ''}`;
+      if (!r || !r.ok) return r && r.cancelled ? '' : tr('Export impossible');
+      return tn(r.n, '{n} exporté', '{n} exportés');
     }
   : null;
 async function selAction(btn, run) {

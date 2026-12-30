@@ -25,7 +25,7 @@
     const sb = document.createElement("button");
     sb.className = "refresh-btn";
     sb.id = "mz-search";
-    sb.setAttribute("aria-label", "Rechercher");
+    sb.setAttribute("aria-label", tr("Rechercher"));
     sb.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
     top.insertBefore(sb, top.querySelector("b").nextSibling);
     sb.addEventListener("click", () => {
@@ -47,5 +47,29 @@
       t.addEventListener("click", setTitle);
     });
     setTitle();
+    dockShrink();
   };
+  // Scrolling down reduces the dock to the active icon (bottom left); scrolling up, the top of the page or
+  // a tap brings it back. Read from the scroll itself: iOS sends no touch events for a finger that catches a
+  // page still gliding. Jumps made by the page (a tab, a chat's block drawn) are not the user's: skipped.
+  function dockShrink() {
+    const dock = document.querySelector(".tabs"), page = document.getElementById("content");
+    const mini = (on) => dock.classList.toggle("mini", on);
+    let top = 0, height = 0, run = 0, steps = 0;
+    page.addEventListener("scroll", () => {
+      const max = page.scrollHeight - page.clientHeight, d = page.scrollTop - top, jump = page.scrollHeight !== height || Math.abs(d) > 300;
+      const bounce = top > max || page.scrollTop > max;   // iOS: past the end, then back
+      top = page.scrollTop; height = page.scrollHeight;
+      if (top <= 0) { run = steps = 0; mini(false); return; }
+      if (jump || bounce || !d) return;
+      if (d > 0 !== run > 0) run = steps = 0;
+      run += d; steps++;
+      if (steps > 1 && Math.abs(run) > 24 && max > 80) mini(run > 0);
+    }, { passive: true });
+    dock.addEventListener("click", (e) => {
+      if (!dock.classList.contains("mini")) return;
+      e.stopPropagation(); e.preventDefault();
+      mini(false);
+    }, true);
+  }
 })();

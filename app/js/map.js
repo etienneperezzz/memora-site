@@ -74,6 +74,8 @@ const BASEMAPS = {
 };
 
 async function initMap() {
+  for (const s of document.querySelectorAll('script[data-map]'))   // still loading (or failed: the flat map then)
+    if (!s.dataset.map) await new Promise(r => { s.addEventListener('load', r); s.addEventListener('error', r); });
   if (_hasWebGL()) {
     try { return _initGlobe(); }
     catch (e) {   // context refused after all: clear what MapLibre left in the container
@@ -98,7 +100,7 @@ function _hasWebGL() {
 const _load = (tag, attrs) => new Promise((ok, ko) => {
   const el = Object.assign(document.createElement(tag), attrs);
   el.onload = ok;
-  el.onerror = () => ko(new Error('chargement impossible : ' + (attrs.src || attrs.href)));
+  el.onerror = () => ko(new Error(tr('chargement impossible :') + ' ' + (attrs.src || attrs.href)));
   document.head.appendChild(el);
 });
 
@@ -112,7 +114,7 @@ async function loadGeo() {
       '<small>' + t('Les Chat Media n’ont pas de position : ils n’apparaissent pas sur la carte.') + '</small>';
     showMapNotice(spots.length);
   } catch (e) {
-    hud.textContent = 'Carte indisponible : ' + errText(e).toLowerCase();
+    hud.textContent = tr('Carte indisponible : ') + lc(errText(e));
   }
 }
 
@@ -138,7 +140,7 @@ class BasemapControl {
     box.className = 'maplibregl-ctrl maplibregl-ctrl-group map-base';
     for (const name of Object.keys(BASEMAPS)) {
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = name; b.className = name === 'Sombre' ? 'on' : '';
+      b.type = 'button'; b.textContent = tr(name); b.className = name === 'Sombre' ? 'on' : '';
       b.onclick = () => {
         map.setStyle(_style(name));
         for (const o of box.children) o.classList.toggle('on', o === b);
@@ -260,8 +262,8 @@ function _initFlat() {
   const layer = (s, o) => L.tileLayer(_esri(s), Object.assign({ maxZoom: 18, attribution: '© Esri' }, o || {}));
   const base = {};
   for (const [name, [b, r]] of Object.entries(BASEMAPS))
-    base[name] = L.layerGroup([layer(b), layer(r, { opacity: .9 })]);
-  base['Sombre'].addTo(_map);
+    base[tr(name)] = L.layerGroup([layer(b), layer(r, { opacity: .9 })]);
+  base[tr('Sombre')].addTo(_map);
   L.control.layers(base, null, { position: 'topright' }).addTo(_map);
   _cluster = L.markerClusterGroup({
     // Bubbles split earlier as you zoom in; none from street level.
@@ -301,14 +303,14 @@ async function showMapNotice(nSpots) {
   const box = document.createElement('div');
   box.id = 'map-note'; box.setAttribute('role', 'status');
   box.innerHTML = missingJson
-    ? `<b>${nSpots ? 'Il manque des lieux sur ta carte' : 'Ta carte est vide'}</b>
+    ? tr`<b>${nSpots ? tr('Il manque des lieux sur ta carte') : tr('Ta carte est vide')}</b>
        Le fichier <code>memories_history.json</code> n’a pas été trouvé dans ton export : c’est lui qui
        contient les lieux de tes souvenirs. Snapchat le met en général dans le <b>premier zip</b> de
        l’export (celui dont le nom ne finit pas par -2, -3…). Ajoute ce zip avec le bouton <b>+</b> :
        les lieux seront ajoutés tout seuls.`
-    : `<b>Aucun souvenir géolocalisé</b> Tes souvenirs n’ont pas de position enregistrée par Snapchat.`;
+    : tr`<b>Aucun souvenir géolocalisé</b> Tes souvenirs n’ont pas de position enregistrée par Snapchat.`;
   const x = document.createElement('button');
-  x.className = 'x'; x.setAttribute('aria-label', 'Fermer'); x.textContent = '×';
+  x.className = 'x'; x.setAttribute('aria-label', tr('Fermer')); x.textContent = '×';
   x.onclick = () => box.remove();
   box.prepend(x);
   $mapView.appendChild(box);

@@ -14,7 +14,7 @@
 
   const modal = document.createElement('div');
   modal.id = 'imp-modal';
-  modal.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="Ajouter un export Snapchat">
+  modal.innerHTML = tr`<div class="box" role="dialog" aria-modal="true" aria-label="Ajouter un export Snapchat">
     <h3>Ajouter un export Snapchat</h3>
     <ul id="imp-intro" hidden>
       <li><b>Un export plus récent</b> ou un .zip oublié</li>
@@ -37,8 +37,8 @@
   document.body.appendChild(modal);
   const pill = document.createElement('button');
   pill.id = 'imp-pill'; pill.hidden = true;
-  pill.setAttribute('aria-label', 'Import en cours : afficher le détail');
-  pill.innerHTML = '<div class="t"><span class="l">Import en cours…</span><span class="p">0 %</span></div><div class="b"><i></i></div><small>Cliquer pour voir le détail</small>';
+  pill.setAttribute('aria-label', tr('Import en cours : afficher le détail'));
+  pill.innerHTML = tr('<div class="t"><span class="l">Import en cours…</span><span class="p">0 %</span></div><div class="b"><i></i></div><small>Cliquer pour voir le détail</small>');
   document.body.appendChild(pill);
 
   const q = s => modal.querySelector(s);
@@ -61,7 +61,7 @@
   function paintPill(u){
     last = u || last;
     pill.className = last.status === 'running' ? '' : last.status;
-    pill.querySelector('.l').textContent = last.label || 'Import en cours…';
+    pill.querySelector('.l').textContent = last.label || tr('Import en cours…');
     pill.querySelector('.p').textContent = last.pct + ' %';
     pill.querySelector('.b i').style.width = last.pct + '%';
   }
@@ -112,8 +112,8 @@
     else { log.hidden = false; }   // progress.js unavailable: show the raw log instead
     copyBtn.hidden = true; bgNote.hidden = false;
     busy = true; appImporting = true; lastWarn = ''; msgEl.textContent = ''; recheck.hidden = true;
-    pill.querySelector('small').textContent = 'Cliquer pour voir le détail';
-    paintPill({ pct: 0, label: 'Préparation…', status: 'running' });
+    pill.querySelector('small').textContent = tr('Cliquer pour voir le détail');
+    paintPill({ pct: 0, label: tr('Préparation…'), status: 'running' });
     if (!_liveTimer) _liveTimer = setInterval(liveRefresh, 4000);   // ponytail: 4 s poll
     // If the gallery is already showing the empty "Aucun souvenir trouvé" state (opened
     // mid-import), swap it for the "import en cours" message right away.
@@ -123,20 +123,20 @@
   // Refuse to start unless the library's disk has room; let the user free space and re-check.
   async function tryStart(){
     const api = window.pywebview.api;
-    recheck.disabled = true; recheck.textContent = 'Vérification…';
+    recheck.disabled = true; recheck.textContent = tr('Vérification…');
     const r = await api.check_space(pending);
-    recheck.disabled = false; recheck.textContent = r.ok ? 'Reprendre l’import' : 'Revérifier et importer';
+    recheck.disabled = false; recheck.textContent = r.ok ? tr('Reprendre l’import') : tr('Revérifier et importer');
     intro.hidden = true; pickBtn.hidden = true; delZips.hidden = true;
     openModal();
     if (!r.ok){
-      msgEl.textContent = '⚠️ ' + r.msg;
+      msgEl.textContent = '⚠️ ' + tm(r.msg);
       progEl.hidden = true; bgNote.hidden = true;
       recheck.hidden = false;
       return;
     }
     msgEl.textContent = ''; recheck.hidden = true;
     await ensureProg();
-    log.textContent = '▶ Import de ' + pending.length + ' fichier(s)…';
+    log.textContent = tr`▶ Import de ${pending.length} fichier(s)…`;
     showRunning();
     api.run_import(pending, deleteZips);
   }
@@ -147,14 +147,14 @@
       const ok = msg === '__DONE__';
       busy = false; appImporting = false; bgNote.hidden = true;
       clearInterval(_liveTimer); _liveTimer = null;
-      if (prog) prog.finish(ok); else paintPill({ pct: ok ? 100 : last.pct, label: ok ? 'Import terminé ✓' : 'Import interrompu', status: ok ? 'ok' : 'fail' });
-      log.textContent += ok ? '\n✅ Import terminé.' : '\n⚠️ Import interrompu.';
+      if (prog) prog.finish(ok); else paintPill({ pct: ok ? 100 : last.pct, label: ok ? tr('Import terminé ✓') : tr('Import interrompu'), status: ok ? 'ok' : 'fail' });
+      log.textContent += ok ? tr('\n✅ Import terminé.') : tr('\n⚠️ Import interrompu.');
       log.scrollTop = log.scrollHeight;
       if (!ok) {   // what happened and how to go on, above the log; the import resumes where it stopped
-        msgEl.textContent = '⚠️ ' + (lastWarn || 'L’import s’est interrompu. Clique sur « Reprendre l’import » : il repart là où il s’est arrêté.');
-        recheck.textContent = 'Reprendre l’import'; recheck.hidden = !pending.length;
+        msgEl.textContent = '⚠️ ' + (tm(lastWarn) || tr('L’import s’est interrompu. Clique sur « Reprendre l’import » : il repart là où il s’est arrêté.'));
+        recheck.textContent = tr('Reprendre l’import'); recheck.hidden = !pending.length;
         copyBtn.hidden = false;
-        pill.querySelector('small').textContent = 'Cliquer pour reprendre l’import';
+        pill.querySelector('small').textContent = tr('Cliquer pour reprendre l’import');
       }
       if (!modalOpen()) {   // tell how it ended; success fades out, a failure stays until clicked
         pill.hidden = false;
@@ -166,7 +166,7 @@
     if (msg.startsWith('@@STEP chat') && !allGroups.length) reloadLibrary();   // memories ready
     if (/^⚠️/.test(msg)) lastWarn = msg.replace(/^⚠️\s*/, '');
     if (prog ? prog.line(msg) : msg.startsWith('@@')) return;   // progress marker
-    log.textContent += (log.textContent ? '\n' : '') + msg;
+    log.textContent += (log.textContent ? '\n' : '') + tm(msg);
     log.scrollTop = log.scrollHeight;
   };
 
@@ -178,18 +178,18 @@
     const s = await api.import_state();
     if (!s.running && s.unfinished && s.unfinished.length) {   // cut last time: offer to go on
       pending = s.unfinished; deleteZips = false;
-      q('h3').textContent = 'Import interrompu';
+      q('h3').textContent = tr('Import interrompu');
       for (const el of [intro, pickBtn, delZips, progEl, bgNote, log, copyBtn]) el.hidden = true;
-      msgEl.textContent = 'Ton dernier import ne s’est pas terminé (disque débranché, app fermée ou Mac en veille). '
-        + 'Clique sur « Reprendre l’import » : il repart là où il s’est arrêté, rien n’est perdu.';
-      recheck.textContent = 'Reprendre l’import'; recheck.hidden = false;
+      msgEl.textContent = tr('Ton dernier import ne s’est pas terminé (disque débranché, app fermée ou Mac en veille). ')
+        + tr('Clique sur « Reprendre l’import » : il repart là où il s’est arrêté, rien n’est perdu.');
+      recheck.textContent = tr('Reprendre l’import'); recheck.hidden = false;
       openModal();
       return;
     }
     if (!s.running) return;
     pending = s.zips || [];
     await ensureProg();
-    q('h3').textContent = 'Import de ton export Snapchat';
+    q('h3').textContent = tr('Import de ton export Snapchat');
     msgEl.textContent = ''; log.textContent = '';
     showRunning();
     for (const l of s.lines) window.onImportLog(l);
@@ -201,7 +201,7 @@
   // "+": first say what will happen (nothing overwritten, duplicates skipped), then the file picker
   addBtn.addEventListener('click', () => {
     if (busy) { openModal(); return; }
-    q('h3').textContent = 'Importer de nouvelles données';
+    q('h3').textContent = tr('Importer de nouvelles données');
     msgEl.textContent = '';
     for (const el of [progEl, bgNote, log, copyBtn, recheck]) el.hidden = true;
     intro.hidden = false; pickBtn.hidden = false; delZips.hidden = false;
@@ -212,7 +212,7 @@
     const zips = await window.pywebview.api.pick_exports();
     if (!zips || !zips.length) return;
     pending = zips; deleteZips = delZips.querySelector('input').checked;
-    q('h3').textContent = 'Ajouter un export Snapchat';
+    q('h3').textContent = tr('Ajouter un export Snapchat');
     tryStart();
   });
 
@@ -222,7 +222,7 @@
     pending = await window.pywebview.api.raw_exports();
     if (!pending.length) return;
     deleteZips = false;   // folders of raw/, no zip
-    q('h3').textContent = title || 'Import du reste de ta bibliothèque';
+    q('h3').textContent = title || tr('Import du reste de ta bibliothèque');
     tryStart();
   };
 
@@ -234,7 +234,7 @@
     repairChecked = true;
     try {
       const n = (await (await fetch('/api/notices')).json()).emptyVideos || 0;
-      if (n) return window.memoraImportRemaining(`Réparation de ${n} vidéo${n > 1 ? 's' : ''}`);
+      if (n) return window.memoraImportRemaining(tn(n, 'Réparation de {n} vidéo', 'Réparation de {n} vidéos'));
       // an update raised the plan's limit (100 → 1000): process what the old one left aside.
       // ponytail: "far below the limit" rather than a stored previous limit
       const L = await (await fetch('/api/license')).json();

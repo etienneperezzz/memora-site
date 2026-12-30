@@ -17,12 +17,12 @@
 
   const bar = document.createElement('div');
   bar.id = 'lic-bar';
-  bar.innerHTML = `<span id="lic-msg"></span><button id="lic-unlock">Débloquer</button><button class="lic-hide" id="lic-hide" aria-label="Masquer">×</button>`;
+  bar.innerHTML = tr`<span id="lic-msg"></span><button id="lic-unlock">Débloquer</button><button class="lic-hide" id="lic-hide" aria-label="Masquer">×</button>`;
   document.body.appendChild(bar);
 
   const modal = document.createElement('div');
   modal.id = 'lic-modal';
-  modal.innerHTML = `<div class="box">
+  modal.innerHTML = tr`<div class="box">
     <button class="x" id="lic-close" aria-label="Fermer">×</button>
     <h2 id="lic-title">Débloquer Memorizzz</h2>
     <p class="lic-note">Paiement unique, sans abonnement.</p>
@@ -47,12 +47,12 @@
   document.body.appendChild(modal);
 
   const buyStarter = document.getElementById('lic-buy-starter');
-  if (STARTER_READY) { buyStarter.href = POLAR_CHECKOUT_STARTER; buyStarter.textContent = 'Essentiel'; }
-  else { buyStarter.removeAttribute('href'); buyStarter.textContent = 'Bientôt disponible'; buyStarter.classList.add('off'); }
+  if (STARTER_READY) { buyStarter.href = POLAR_CHECKOUT_STARTER; buyStarter.textContent = tr('Essentiel'); }
+  else { buyStarter.removeAttribute('href'); buyStarter.textContent = tr('Bientôt disponible'); buyStarter.classList.add('off'); }
 
   const buyPro = document.getElementById('lic-buy-pro');
   if (PRO_READY) { buyPro.href = POLAR_CHECKOUT_PRO; }
-  else { buyPro.removeAttribute('href'); buyPro.textContent = 'Bientôt disponible'; buyPro.classList.add('off'); }
+  else { buyPro.removeAttribute('href'); buyPro.textContent = tr('Bientôt disponible'); buyPro.classList.add('off'); }
 
   async function refresh(){
     try {
@@ -63,16 +63,16 @@
       const starter = d.plan === 'starter';
       // already on Essentiel: only the upgrade is offered
       document.getElementById('lic-starter').hidden = starter;
-      document.getElementById('lic-title').textContent = starter ? 'Passer à l’illimité' : 'Débloquer Memorizzz';
+      document.getElementById('lic-title').textContent = starter ? tr('Passer à l’illimité') : tr('Débloquer Memorizzz');
       if (d.pro) { bar.classList.remove('on'); return; }
       const c = d.counts || {}, w = d.waiting || {}, ch = d.chats || {};
       const shown = ['memories', 'chat'].reduce((s, k) => s + Math.min(c[k] || 0, d.limit), 0) + (ch.shown || 0);
       const tot = ['memories', 'chat'].reduce((s, k) => s + (c[k] || 0) + (w[k] || 0), 0) + (ch.all || 0);
-      const name = starter ? 'Version Essentiel' : 'Version gratuite';
+      const name = starter ? tr('Version Essentiel') : tr('Version gratuite');
       document.getElementById('lic-msg').textContent = shown < tot
-        ? `${name} : ${nf(shown)} éléments sur ${nf(tot)}`
-        : `${name} : jusqu'à ${nf(d.limit)} éléments par catégorie`;
-      document.getElementById('lic-unlock').textContent = starter ? 'Passer à l’illimité' : 'Débloquer';
+        ? tr`${name} : ${nf(shown)} éléments sur ${nf(tot)}`
+        : tr`${name} : jusqu'à ${nf(d.limit)} éléments par catégorie`;
+      document.getElementById('lic-unlock').textContent = starter ? tr('Passer à l’illimité') : tr('Débloquer');
       bar.classList.toggle('on', !hidden);
     } catch(e) {}
   }
@@ -106,7 +106,7 @@
         refresh();
         // the previous plan only processed part of the export: do the rest now
         if (window.memoraImportRemaining) window.memoraImportRemaining();
-      } else { err.textContent = 'Clé invalide.'; }
+      } else { err.textContent = tr('Clé invalide.'); }
     } catch(e) { err.textContent = errText(e); }
   };
   window.memoraLicenseRefresh = refresh;   // used by the Réglages panel

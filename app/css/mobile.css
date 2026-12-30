@@ -27,15 +27,28 @@ body:has(#lic-bar.on) { --under-dock: calc(var(--dock-h) + var(--dock-gap) + 52p
 #mz-top b { font-size: 20px; letter-spacing: -0.02em; margin-left: 8px; flex: 1; }
 #mz-top .refresh-btn { margin: 0; width: 40px; height: 40px; color: rgba(255,255,255,.75); }
 #refresh-btn { display: none !important; }   /* no server to rescan on the phone */
-.tabs { position: fixed; left: 12px; right: 12px; bottom: var(--dock-gap); z-index: 150; padding: 0; border-radius: 26px;
-  background: rgba(30,30,36,.62); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  border: 1px solid rgba(255,255,255,.09); box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+.tabs { position: fixed; left: 12px; right: 12px; bottom: var(--dock-gap); z-index: 150; padding: 0; border-radius: 30px;
+  /* glass look: the page shows through, bright edges, a light on top (WebKit has no real refraction in CSS) */
+  background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 45%, rgba(255,255,255,.08)), rgba(22,22,28,.34);
+  backdrop-filter: blur(9px) saturate(1.9); -webkit-backdrop-filter: blur(9px) saturate(1.9);
+  border: 1px solid rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.38), inset 0 -1px 1px rgba(255,255,255,.14), inset 0 0 14px rgba(255,255,255,.07), 0 8px 26px rgba(0,0,0,.45); }
 .tabs-row { height: var(--dock-h); padding: 5px; gap: 2px; }
 .tabs .tab { display: flex; align-items: center; justify-content: center; height: 100%; padding: 0;
-  border-radius: 22px; color: rgba(255,255,255,.5); transition: background .2s, color .2s; }
-.tabs .tab svg { width: 25px; height: 25px; }
-.tabs .tab.active { background: rgba(255,255,255,.13); color: #fff; }
+  border-radius: 25px; color: rgba(255,255,255,.8); }
+.tabs .tab svg { width: 25px; height: 25px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.tabs .tab.active { background: rgba(255,255,255,.2); color: #fff; box-shadow: inset 0 1px 1px rgba(255,255,255,.3); }
 .tab-indicator { display: none; }
+/* reduced while scrolling down (shell.js): the active icon alone, bottom left */
+.tabs { transition: right .3s cubic-bezier(.2,.8,.2,1); }
+.tabs .tab { min-width: 0; overflow: hidden; transition: flex-grow .3s cubic-bezier(.2,.8,.2,1), opacity .2s, visibility .2s, background .2s, color .2s; }
+.tabs .tab svg { flex: none; }
+/* iOS 26+: the native glass bar is drawn over this one (dock.ts) */
+.mz-glass .tabs { opacity: 0; backdrop-filter: none; -webkit-backdrop-filter: none; transition: none; }
+.tabs.mini { right: calc(100% - 14px - var(--dock-h)); }
+.tabs.mini .tabs-row { gap: 0; }
+.tabs.mini .tab:not(.active) { flex-grow: 0; opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .tabs, .tabs .tab { transition: none; } }
 #lic-bar { left: 12px; right: 12px; bottom: calc(var(--dock-h) + var(--dock-gap) + 8px); border-radius: 16px; border: 1px solid rgba(255,255,255,.1);
   background: rgba(24,24,30,.74); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   padding: 4px 4px 4px 12px; gap: 6px; flex-wrap: nowrap; justify-content: space-between; font-size: 12px; min-height: 0; border-radius: 14px; }
@@ -65,7 +78,14 @@ body:has(#lic-bar.on) { --under-dock: calc(var(--dock-h) + var(--dock-gap) + 52p
 .cm-filters { margin-top: 0; }
 /* compact segments (Souvenirs | Stats, Messages | Stats) */
 .ch-seg button { padding: 5px 11px; font-size: 12.5px; }
-.ch-head { gap: 8px; padding: 8px 10px; }
+.ch-head { gap: 8px; padding: 6px 12px 8px; }
+/* open conversation: its back arrow and its tools sit in the top bar (chats.js _chTopBar), instead of + and the dice */
+#mz-top { position: relative; z-index: 20; }
+#mz-top .ch-ctools { display: flex; gap: 4px; }
+#mz-top .ch-ico, #mz-top .ch-back { width: 36px; height: 36px; }
+#mz-top .ch-back { margin: 0 6px 0 -4px; }
+body:not(:has(#chats-view[style*="block"])) #mz-top .mz-conv { display: none; }
+body:has(#chats-view[style*="block"] #ch-body) #mz-top :is(#add-btn, #random-btn) { display: none; }
 /* viewer: header, info line and custom controls are overlays (the media fills the screen);
    chrome auto-hides during video playback and on a clean-display tap */
 #lightbox.fast::after { top: calc(var(--safe-top) + 10px); }
@@ -81,6 +101,7 @@ body:has(#lic-bar.on) { --under-dock: calc(var(--dock-h) + var(--dock-gap) + 52p
 #lightbox .lb-meta, #lightbox.has-video .lb-meta { bottom: calc(var(--safe-bottom) + 13px); right: 62px; }
 #lightbox.dragging .lb-foot { opacity: var(--lb-chrome, 1) !important; transition: none !important; }
 #lightbox.clean .lb-foot { opacity: 0; pointer-events: none; }
+#lightbox:not(.open) .lb-foot { opacity: 0; transition: opacity 160ms ease; }   /* gone while the media shrinks back */
 #lb-toast { bottom: calc(var(--lb-foot) + 12px); }
 
 /* map: its counter under the basemap switch, without the long note */
@@ -169,23 +190,34 @@ body:has(#lic-bar.on) { --under-dock: calc(var(--dock-h) + var(--dock-gap) + 52p
 #mz-import .mz-btn { display: block; width: 100%; margin: 12px 0; padding: 14px; border-radius: 14px; font-size: 16px; font-weight: 600;
   border: 1px solid rgba(255,255,255,.15); background: transparent; color: #fff; }
 #mz-import .mz-btn.primary { background: #FFFC00; color: #111; border: 0; }
+/* the import reduced: above the dock, a tap opens the panel again */
+#mz-import[hidden], #mz-pill[hidden] { display: none; }
+#mz-pill { position: fixed; left: 12px; right: 12px; bottom: var(--under-dock); z-index: 160; display: flex; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; overflow: hidden; background: rgba(23,23,31,.97);
+  color: #fff; font: 600 13.5px -apple-system, sans-serif; text-align: left; box-shadow: 0 8px 24px #0009; }
+#mz-pill .l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mz-pill .p { flex: none; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
+#mz-pill i { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: #FFFC00; transition: width .4s; }
+#mz-pill.ok i { background: #4ade80; } #mz-pill.fail i { background: #f87171; }
+#mz-import [hidden] { display: none; }   /* .mz-btn's display would win: no picking during an import */
 #mz-import .mz-btn:disabled { background: #3a3946; color: #8a8698; }
 #mz-import .mz-files { list-style: none; padding: 0; margin: 8px 0; font-size: 14px; }
 #mz-import .mz-files li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
-#mz-import .mz-files span { color: #8a8698; }
-#mz-import .mz-where { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 13px; word-break: break-all; }
-#mz-import .mz-link { background: none; border: 0; color: #b398ff; font-weight: 600; font-size: 15px; }
-#mz-import .mz-check { display: flex; gap: 10px; align-items: center; padding: 8px 0; font-size: 15px; }
-#mz-import .mz-check input { width: 22px; height: 22px; }
+#mz-import .mz-files span { color: #8a8698; flex: none; margin-left: 12px; }
+#mz-import .mz-files .cur span { color: #FFFC00; font-weight: 600; } #mz-import .mz-files .ok span { color: #4ade80; }
+#mz-import #mz-pickhelp { margin: 8px 0 16px; }
+#mz-import .mz-rows { margin: 14px 0 20px; border-radius: 14px; background: rgba(255,255,255,.05); }
+#mz-import .mz-rows > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 14px; font-size: 15px; }
+#mz-import .mz-rows > * + * { border-top: 1px solid rgba(255,255,255,.08); }
+#mz-import .mz-rows div span { min-width: 0; color: #8a8698; font-size: 13px; }
+#mz-import .mz-rows b { display: block; color: #fff; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+#mz-import .mz-rows input { flex: none; width: 22px; height: 22px; accent-color: #b398ff; }
+#mz-import .mz-link { flex: none; background: none; border: 0; color: #b398ff; font-weight: 600; font-size: 15px; }
 #mz-import .mz-bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
 #mz-import .mz-bar > div { height: 100%; width: 0; background: #4ade80; transition: width .3s; }
 #mz-import #mz-fill.tight { background: #fb923c; } #mz-import #mz-fill.full { background: #f87171; }
 #mz-import #mz-prog { background: #FFFC00; }
-#mz-import .mz-space { font-weight: 600; color: #fff; margin: 8px 0; }
-#mz-import .mz-warn { border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.5; background: rgba(251,146,60,.12); }
-#mz-import .mz-warn.full { background: rgba(248,113,113,.14); }
-#mz-import .mz-warn ul { margin: 6px 0 0; padding-left: 18px; color: #d6d3e0; }
-#mz-import .mz-warn a { color: #b398ff; }
+#mz-import .mz-space { font-size: 13.5px; margin: 8px 0; }
 
 /* ── in-app purchase (store.ts) ── */
 #lic-modal #mz-restore { display: block; margin: 6px auto 14px; }

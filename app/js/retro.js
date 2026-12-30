@@ -50,25 +50,25 @@ async function loadStats() {
   try {
     renderStats(await getJSON('/api/stats?source=memories', 'stats_memories.json'));
   } catch (e) {
-    showError($statsView, e, loadStats, 'Impossible de calculer tes statistiques');
+    showError($statsView, e, loadStats, tr('Impossible de calculer tes statistiques'));
   }
 }
 
 
 // "Ton Snapchat en chiffres": the account summary of the export (user_profile.json), kept by the import
 const RT_EVENTS = {   // the most telling counts, in this order
-  'Application Opens': 'ouvertures de l’app', 'Snap Sends': 'snaps envoyés', 'Snap Views': 'snaps vus',
-  'Chats Sent': 'messages envoyés', 'Chats Viewed': 'messages lus', 'Story Views': 'stories vues',
-  'Direct Snaps Created': 'snaps directs créés', 'Discover Snap Views': 'snaps Discover vus',
+  'Application Opens': tr('ouvertures de l’app'), 'Snap Sends': tr('snaps envoyés'), 'Snap Views': tr('snaps vus'),
+  'Chats Sent': tr('messages envoyés'), 'Chats Viewed': tr('messages lus'), 'Story Views': tr('stories vues'),
+  'Direct Snaps Created': tr('snaps directs créés'), 'Discover Snap Views': tr('snaps Discover vus'),
 };
-const RT_PARTS = { Camera: 'Caméra', Messaging: 'Messages', Discover: 'Discover', Map: 'Carte',
-                   Memories: 'Souvenirs', Profile: 'Profil', Others: 'Autres' };
+const RT_PARTS = { Camera: tr('Caméra'), Messaging: tr('Messages'), Discover: tr('Discover'), Map: tr('Carte'),
+                   Memories: tr('Souvenirs'), Profile: tr('Profil'), Others: tr('Autres') };
 
 // A feature of the Essentiel plan seen from the free plan (the server sent no data): what it holds,
 // a lock, and the button of the plans window.
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7.5 10.5V7.5a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="4.5" y="10.5" width="15" height="10.5" rx="3" fill="currentColor"/></svg>';
 function lockHTML(what) {
-  return `<div class="rt-lock">${LOCK_SVG}<b>Réservé au forfait Essentiel</b><span>${what}</span>
+  return tr`<div class="rt-lock">${LOCK_SVG}<b>Réservé au forfait Essentiel</b><span>${what}</span>
     <button type="button" class="rt-lock-btn">Débloquer</button></div>`;
 }
 document.addEventListener('click', e => {
@@ -77,8 +77,8 @@ document.addEventListener('click', e => {
 
 function profileHTML(p) {
   if (!p) return '';
-  if (p.locked) return `<div class="rt-sec">Ton Snapchat en chiffres</div>
-    ${lockHTML('Depuis quand tu es sur Snapchat, combien de snaps et de messages tu as envoyés, où passe ton temps dans l’app.')}`;
+  if (p.locked) return tr`<div class="rt-sec">Ton Snapchat en chiffres</div>
+    ${lockHTML(tr('Depuis quand tu es sur Snapchat, combien de snaps et de messages tu as envoyés, où passe ton temps dans l’app.'))}`;
   const n = new Map(p.engagement || []);
   const tiles = Object.entries(RT_EVENTS).filter(([e]) => n.get(e) > 0).slice(0, 8).map(([e, l]) =>
     `<div class="rt-tile"><div class="n">${n.get(e).toLocaleString(LOCALE)}</div><div class="l">${l}</div></div>`).join('');
@@ -89,24 +89,24 @@ function profileHTML(p) {
       <span class="track"><span class="fill" style="width:${Math.round(v / pmax * 100)}%"></span></span>
       <span class="v">${v.toLocaleString(LOCALE, { maximumFractionDigits: v < 10 ? 1 : 0 })}&nbsp;%</span></div>`).join('');
   if (!p.since && !tiles && !bars) return '';
-  return `<div class="rt-sec">Ton Snapchat en chiffres</div>
-    ${p.since ? `<div class="rt-hero rt-since"><div class="big">Sur Snapchat depuis ${p.since.slice(0, 4)}</div>
+  return tr`<div class="rt-sec">Ton Snapchat en chiffres</div>
+    ${p.since ? tr`<div class="rt-hero rt-since"><div class="big">Sur Snapchat depuis ${p.since.slice(0, 4)}</div>
       <div class="sub">${fmtAge(p.since + 'T12:00:00')}</div></div>` : ''}
     ${tiles ? `<div class="rt-tiles">${tiles}</div>` : ''}
-    ${bars ? `<div class="rt-sec">Temps passé dans l’app</div>${bars}` : ''}`;
+    ${bars ? tr`<div class="rt-sec">Temps passé dans l’app</div>${bars}` : ''}`;
 }
 
 function renderStats(s) {
   const profile = profileHTML(s.profile);
   if (!s.total) {   // no memories yet (e.g. an export with only the chat history)
-    $statsView.innerHTML = profile ? profile + `<p class="rt-note">Pas encore de souvenirs à résumer ici.
+    $statsView.innerHTML = profile ? profile + tr`<p class="rt-note">Pas encore de souvenirs à résumer ici.
       Ajoute un export qui contient tes souvenirs avec le bouton +.</p>`
-      : `<div class="state-view" style="text-align:center;padding:0 24px">
+      : tr`<div class="state-view" style="text-align:center;padding:0 24px">
       <span>Pas encore de souvenirs à résumer ici.<br>Ajoute un export qui contient tes souvenirs avec le bouton +.</span></div>`;
     return;
   }
   const h = Math.floor(s.videoSeconds / 3600), m = Math.round((s.videoSeconds % 3600) / 60);
-  const vidTime = h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`;
+  const vidTime = h ? `${h} h ${String(m).padStart(2, '0')}` : tr`${m} min`;
 
   // year bars
   const years = Object.keys(s.perYear);
@@ -120,9 +120,10 @@ function renderStats(s) {
   }).join('');
 
   // month bars (seasonality)
+  const MONTHS_LONG = _months('long');
   const mmax = Math.max(1, ...s.perMonth);
   const monthBars = s.perMonth.map((n, i) =>
-    `<div class="col" title="${['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'][i]} · ${n}">
+    `<div class="col" title="${MONTHS_LONG[i]} · ${n}">
       <div class="bar" style="height:${Math.round(n / mmax * 64)}px"></div>
       <div class="xl">${MONTHS3[i]}</div></div>`).join('');
 
@@ -136,11 +137,11 @@ function renderStats(s) {
       const iso = d.toISOString().slice(0, 10);
       const n = s.perDay[iso] || 0;
       const hit = n > 0 ? ` hit" data-date="${iso}` : '';
-      cells += `<div class="cell${hit}" style="background:${CAL_STEPS[calBucket(n)]}" title="${fmtFR(iso)} · ${n} souvenir${n > 1 ? 's' : ''}"></div>`;
+      cells += `<div class="cell${hit}" style="background:${CAL_STEPS[calBucket(n)]}" title="${fmtFR(iso)} · ${tn(n, '{n} souvenir', '{n} souvenirs')}"></div>`;
     }
     return `<div class="rt-cal-year"><div class="yl">${y}</div><div class="rt-cal">${cells}</div></div>`;
   }).join('');
-  const legend = `<div class="rt-legend"><span>moins</span>${CAL_STEPS.map(c => `<span class="cell" style="background:${c}"></span>`).join('')}<span>plus</span></div>`;
+  const legend = `<div class="rt-legend"><span>${tr('moins')}</span>${CAL_STEPS.map(c => `<span class="cell" style="background:${c}"></span>`).join('')}<span>${tr('plus')}</span></div>`;
 
   // top places
   const pmax = Math.max(1, ...s.topPlaces.map(p => p.n));

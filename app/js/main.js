@@ -69,18 +69,6 @@ window.addEventListener('resize', () => {
 });
 
 // ── Boot ─────────────────────────────────────────────────────────────────────
-// Translate the static HTML tab labels + search placeholder (no-op when LANG=fr).
-function applyLang() {
-  if (LANG === 'fr') return;
-  const lbl = { 0: 'Souvenirs', 2: 'Carte' };   // keep Chat Media + Rétro as-is
-  document.querySelectorAll('.tab[data-tab]').forEach(tab => {
-    const k = lbl[tab.dataset.tab];
-    if (k) tab.textContent = t(k);
-  });
-  $search.placeholder = sourceSearchPh[currentSource] || $search.placeholder;
-  document.documentElement.lang = LANG;
-}
-applyLang();
 initTabs();
 setupDelegation();
 syncSearchBar();   // hidden on the default (memories) tab; shows on Chat Media

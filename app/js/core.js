@@ -19,8 +19,8 @@ let chosen      = new Set();
 let _metaGen    = 0;
 
 // ── Search / nav ──────────────────────────────────────────────────────────────
-const MONTHS_FR = ['Janv','Févr','Mars','Avr','Mai','Juin',
-                   'Juil','Août','Sept','Oct','Nov','Déc'];
+const _months = m => Array.from({ length: 12 }, (_, i) => new Date(2024, i, 15).toLocaleDateString(LOCALE, { month: m }));
+const MONTHS_SHORT = LANG === 'fr' ? ['Janv','Févr','Mars','Avr','Mai','Juin','Juil','Août','Sept','Oct','Nov','Déc'] : _months('short');
 
 // ── DOM ─────────────────────────────────────────────────────────────────────
 const $main    = document.getElementById('main-content');
@@ -105,7 +105,7 @@ function murl(path) {
 function thumbUrl(path) {
   if (window.MEMORA_NATIVE) return window.MEMORA_NATIVE.thumbUrl(currentSource, path);
   return DEMO ? DEMO_BASE + '/thumb/' + currentSource + '/' + _enc(path) + '.jpg'
-              : '/thumb/' + currentSource + '/' + _enc(path);
+              : '/thumb/' + currentSource + '/' + _enc(path) + '?v=2';   // kept a year by the browser: new number when the thumbnails change (1 = square; also in mobile remote.ts)
 }
 
 function fmtDate(d) {
@@ -123,7 +123,9 @@ function fmtDate(d) {
 // ── Formatting helpers ──────────────────────────────────────────────────────
 const flagEmoji = cc => cc && cc.length === 2
   ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : '🏳️';
-const MONTHS3 = ['J','F','M','A','M','J','J','A','S','O','N','D'];
+const MONTHS3 = _months('narrow');
+// the export's owner is called « Moi » by the server (data, also compared); every other name is shown as it is
+const nameOf = n => n === 'Moi' ? t('Moi') : n;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // ── Errors ───────────────────────────────────────────────────────────────────
@@ -142,27 +144,27 @@ function errInfo(e) {
   const phone = !!window.MEMORA_NATIVE;
   if (!s && e instanceof TypeError && /fetch|load failed|network/i.test(why) || /injoignable/i.test(why))
     return phone
-      ? ['Ordinateur injoignable', 'Ton téléphone n’arrive pas à joindre l’ordinateur qui partage ta bibliothèque. Vérifie qu’il est allumé, que Memorizzz y est ouvert et que vous êtes sur le même Wi-Fi (ou Tailscale).']
-      : ['Memorizzz ne répond plus', 'Le moteur qui lit ta bibliothèque s’est arrêté. Relance l’application.'];
+      ? [tr('Ordinateur injoignable'), tr('Ton téléphone n’arrive pas à joindre l’ordinateur qui partage ta bibliothèque. Vérifie qu’il est allumé, que Memorizzz y est ouvert et que vous êtes sur le même Wi-Fi (ou Tailscale).')]
+      : [tr('Memorizzz ne répond plus'), tr('Le moteur qui lit ta bibliothèque s’est arrêté. Relance l’application.')];
   if (/no library/i.test(why))
-    return ['Bibliothèque introuvable', 'Le dossier de ta bibliothèque n’est plus là. S’il est sur un disque externe, rebranche-le.'];
-  if (s === 401) return ['Code d’accès changé', 'Le code d’accès de l’ordinateur a changé. Saisis le nouveau dans Réglages › Bibliothèque.'];
-  if (s === 403) return ['Accès refusé', 'L’ordinateur refuse la connexion : l’accès depuis le téléphone y est peut-être désactivé (Réglages › Accès depuis le téléphone).'];
-  if (s === 429) return ['Trop d’essais', 'Trop d’essais avec un mauvais code. Réessaie dans une minute.'];
-  if (s === 404) return ['Fichier introuvable', 'Ce fichier n’est plus dans ta bibliothèque : il a peut-être été déplacé ou supprimé.'];
-  if (/ENOENT/.test(why)) return ['Fichier introuvable', 'Un fichier ou dossier de ta bibliothèque a disparu. Si elle est sur un disque externe, vérifie qu’il est bien branché.'];
-  if (/EACCES|EPERM/.test(why)) return ['Accès au dossier refusé', 'Memorizzz n’a pas le droit de lire le dossier de ta bibliothèque. Vérifie ses autorisations.'];
-  if (/ENOSPC/.test(why)) return ['Disque plein', 'Le disque est plein. Libère de la place puis réessaie.'];
-  if (/EIO|ENXIO|ENODEV|EBUSY|ETIMEDOUT/.test(why)) return ['Disque injoignable', 'Le disque de ta bibliothèque ne répond pas : débranché ou en veille ?'];
-  if (/SQLITE_CORRUPT|SQLITE_NOTADB|malformed/i.test(why)) return ['Base abîmée', 'La base des conversations est abîmée. Réimporte ton export pour la reconstruire.'];
-  return ['Erreur de lecture', 'Memorizzz a rencontré un problème en lisant ta bibliothèque. Réessaie, et si ça recommence, relance l’application.'];
+    return [tr('Bibliothèque introuvable'), tr('Le dossier de ta bibliothèque n’est plus là. S’il est sur un disque externe, rebranche-le.')];
+  if (s === 401) return [tr('Code d’accès changé'), tr('Le code d’accès de l’ordinateur a changé. Saisis le nouveau dans Réglages › Bibliothèque.')];
+  if (s === 403) return [tr('Accès refusé'), tr('L’ordinateur refuse la connexion : l’accès depuis le téléphone y est peut-être désactivé (Réglages › Accès depuis le téléphone).')];
+  if (s === 429) return [tr('Trop d’essais'), tr('Trop d’essais avec un mauvais code. Réessaie dans une minute.')];
+  if (s === 404) return [tr('Fichier introuvable'), tr('Ce fichier n’est plus dans ta bibliothèque : il a peut-être été déplacé ou supprimé.')];
+  if (/ENOENT/.test(why)) return [tr('Fichier introuvable'), tr('Un fichier ou dossier de ta bibliothèque a disparu. Si elle est sur un disque externe, vérifie qu’il est bien branché.')];
+  if (/EACCES|EPERM/.test(why)) return [tr('Accès au dossier refusé'), tr('Memorizzz n’a pas le droit de lire le dossier de ta bibliothèque. Vérifie ses autorisations.')];
+  if (/ENOSPC/.test(why)) return [tr('Disque plein'), tr('Le disque est plein. Libère de la place puis réessaie.')];
+  if (/EIO|ENXIO|ENODEV|EBUSY|ETIMEDOUT/.test(why)) return [tr('Disque injoignable'), tr('Le disque de ta bibliothèque ne répond pas : débranché ou en veille ?')];
+  if (/SQLITE_CORRUPT|SQLITE_NOTADB|malformed/i.test(why)) return [tr('Base abîmée'), tr('La base des conversations est abîmée. Réimporte ton export pour la reconstruire.')];
+  return [tr('Erreur de lecture'), tr('Memorizzz a rencontré un problème en lisant ta bibliothèque. Réessaie, et si ça recommence, relance l’application.')];
 }
 const errText = e => errInfo(e)[0];
-function showError(el, e, retry, what = 'Le chargement a échoué') {
+function showError(el, e, retry, what = tr('Le chargement a échoué')) {
   const text = errInfo(e)[1], detail = esc(e && e.message || String(e));
   el.innerHTML = `<div class="state-view err-view"><div class="err-ghost"></div><b>${what}</b><span>${text}</span>` +
-    (retry ? '<button type="button" class="err-retry">Réessayer</button>' : '') +
-    `<details><summary>Détails</summary><code>${detail}</code></details></div>`;
+    (retry ? tr('<button type="button" class="err-retry">Réessayer</button>') : '') +
+    tr`<details><summary>Détails</summary><code>${detail}</code></details></div>`;
   if (retry) el.querySelector('.err-retry').onclick = retry;
 }
 // Media duration: 7 → "0:07", 754 → "12:34", 3725 → "1:02:05" ('' when unknown)
@@ -177,7 +179,7 @@ function fmtFR(d) { return new Date(d + 'T12:00:00').toLocaleDateString(LOCALE, 
 function fmtAge(d) {
   const a = new Date(d), b = new Date();
   const y = b.getFullYear() - a.getFullYear() - (b.getMonth() * 32 + b.getDate() < a.getMonth() * 32 + a.getDate() ? 1 : 0);
-  return y < 1 ? 'moins d’un an' : y === 1 ? '1 an' : `${y} ans`;
+  return y < 1 ? tr('moins d’un an') : y === 1 ? tr('1 an') : tr`${y} ans`;
 }
 
 // ── Drag to scroll the horizontal rows with a mouse ──────────────────────────

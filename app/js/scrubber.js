@@ -79,7 +79,7 @@ function _scrubHover(clientY) {
   if (!_scDots.length) _cacheDots();
   const d = _nearestDot(clientY);
   if (!d) return;
-  $scrubBubble.textContent = `${MONTHS_FR[d.m - 1]} ${d.y}`;
+  $scrubBubble.textContent = `${MONTHS_SHORT[d.m - 1]} ${d.y}`;
   $scrubBubble.style.top = clientY + 'px';
   $scrubBubble.classList.add('show');
   _setCur(d.y, d.m);

@@ -4,11 +4,11 @@
 
 // ── Tab indicator ────────────────────────────────────────────────────────────
 const TAB_CAPTIONS = {
-  memories: 'Tous tes souvenirs Snapchat, triés par jour, du plus récent au plus ancien.',
-  chat:     'Les photos et vidéos échangées en conversation, rassemblées au même endroit.',
-  map:      'Chaque souvenir replacé sur la carte, là où tu l’as vécu.',
-  chats:    'Tes conversations comme dans Snapchat : photos, vidéos et vocaux à leur place, et leurs stats.',
-  stats:    'Ta vie Snapchat en chiffres : photos, vidéos, lieux et calendrier d’activité.',
+  memories: tr('Tous tes souvenirs Snapchat, triés par jour, du plus récent au plus ancien.'),
+  chat:     tr('Les photos et vidéos échangées en conversation, rassemblées au même endroit.'),
+  map:      tr('Chaque souvenir replacé sur la carte, là où tu l’as vécu.'),
+  chats:    tr('Tes conversations comme dans Snapchat : photos, vidéos et vocaux à leur place, et leurs stats.'),
+  stats:    tr('Ta vie Snapchat en chiffres : photos, vidéos, lieux et calendrier d’activité.'),
 };
 function updateTabCaption(tab) {
   const cap = document.getElementById('tab-caption');

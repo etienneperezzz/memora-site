@@ -30,11 +30,16 @@ function _vnSeed(url) {
 const _vnPeaks = url => _vnWave.get(url) || _vnSeed(url);
 const _vnFmt = s => !isFinite(s) || s <= 0 ? '' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+const _vnBarsHTML = peaks => peaks.map(p => `<i style="--h:${p.toFixed(3)}"></i>`).join('');
+// The same bars as one drawing, for a grid cell at rest: a day of voice notes was thousands of elements to scroll.
+const _vnWaveSVG = peaks => `<svg viewBox="0 0 ${peaks.length} 100" preserveAspectRatio="none"><path d="${
+  peaks.map((p, i) => `M${i + 0.5} ${Math.round(50 - p * 50)}V${Math.round(50 + p * 50)}`).join('')}"/></svg>`;
+
 // HTML of a player. `compact` = the grid-cell variant (no time label, bars fill the cell).
 function voiceHTML(url, compact, dur) {
   if (dur && !_vnDur.has(url)) _vnDur.set(url, dur);
-  const bars = _vnPeaks(url).map(p => `<i style="--h:${p.toFixed(3)}"></i>`).join('');
-  return `<div class="vn${compact ? ' vn-cell' : ''}${url === _vnSrc && !_vnAudio.paused ? ' playing' : ''}" data-vn="${esc(url)}">
+  const bars = (compact ? _vnWaveSVG : _vnBarsHTML)(_vnPeaks(url));
+  return tr`<div class="vn${compact ? ' vn-cell' : ''}${url === _vnSrc && !_vnAudio.paused ? ' playing' : ''}" data-vn="${esc(url)}">
     <button class="vn-play" aria-label="Lire le vocal"><svg viewBox="0 0 24 24"><path class="pl" d="M8 5.5v13l11-6.5z"/><path class="pa" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button>
     <div class="vn-bars">${bars}</div>
     ${compact ? '' : `<span class="vn-time">${_vnFmt(_vnDur.get(url))}</span>`}
@@ -71,6 +76,7 @@ function _vnReset(el) {
   el.classList.remove('playing');
   el.style.removeProperty('--p');
   const peaks = _vnPeaks(el.dataset.vn);
+  if (el.classList.contains('vn-cell')) el.querySelector('.vn-bars').innerHTML = _vnWaveSVG(peaks);
   el.querySelectorAll('.vn-bars i').forEach((b, i) => { b.style.setProperty('--h', peaks[i].toFixed(3)); b.classList.remove('on'); });
   const t = el.querySelector('.vn-time');
   if (t) t.textContent = _vnFmt(_vnDur.get(el.dataset.vn));
@@ -140,7 +146,7 @@ async function voiceVideo(url, lines, onPct) {
       const p = Math.min(1, t / dur), lv = levels[Math.min(levels.length - 1, t * fps | 0)] || 0;
       g.fillStyle = bg; g.fillRect(0, 0, W, H);
       g.fillStyle = '#fff'; g.textAlign = 'center';
-      g.font = `700 46px ${font}`; g.fillText(lines[0] || 'Vocal', W / 2, 400, W - 80);
+      g.font = `700 46px ${font}`; g.fillText(lines[0] || tr('Vocal'), W / 2, 400, W - 80);
       g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `500 30px ${font}`; g.fillText(lines[1] || '', W / 2, 452, W - 80);
       const bw = 10, gap = (560 - N * bw) / (N - 1), x0 = (W - 560) / 2, cy = 680;
       for (let i = 0; i < N; i++) {
@@ -219,7 +225,9 @@ function _vnFrame() {
   els.forEach(el => {
     el.classList.toggle('playing', !_vnAudio.paused);
     el.style.setProperty('--p', p.toFixed(4));
-    const bars = el.querySelectorAll('.vn-bars i'), cut = p * bars.length;
+    const box = el.querySelector('.vn-bars');
+    if (!box.querySelector('i')) box.innerHTML = _vnBarsHTML(peaks);   // a cell starts playing: real bars, to bounce
+    const bars = box.querySelectorAll('i'), cut = p * bars.length;
     bars.forEach((b, i) => {
       let h = peaks[i];
       if (!_vnAudio.paused) {
