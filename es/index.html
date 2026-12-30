@@ -352,8 +352,6 @@
 <script>
   // the visitor's system, for the download buttons (an iPad says it is a Mac: the touch screen tells them apart)
   (function(){var u=navigator.userAgent,os=/android/i.test(u)?'android':/iphone|ipad|ipod/i.test(u)||(/mac/i.test(u)&&navigator.maxTouchPoints>1)?'ios':/windows/i.test(u)?'win':/mac/i.test(u)?'mac':/linux/i.test(u)?'linux':'';
-    // the App Store has the app outside the EU only for now (404 there): those iPhones keep every button. Remove once it is live in the EU.
-    if(os==='ios'&&/^Europe\/(?!London|Zurich)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone))os='';
     if(os)document.documentElement.dataset.os=os;})();
 </script>
 </head>
